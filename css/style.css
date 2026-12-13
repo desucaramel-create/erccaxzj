@@ -70,7 +70,7 @@
 
   /* ambient decor */
   .decor{position:absolute;z-index:1;pointer-events:none;will-change:transform}
-  .decor svg{display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+  .decor svg{display:block;filter:drop-shadow(0 12px 16px rgba(0,0,0,.35)) drop-shadow(0 3px 5px rgba(255,255,255,.10)) drop-shadow(0 22px 26px rgba(10,6,30,.28))}
   @keyframes floaty{0%,100%{transform:translateY(0) rotate(var(--rot,0deg))}50%{transform:translateY(-14px) rotate(var(--rot,0deg))}}
   @keyframes swayy{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
   .bob{animation:floaty var(--fd,6s) ease-in-out infinite}
@@ -93,43 +93,31 @@
 
   /* stage layout */
   .stage{position:relative;z-index:4;max-width:1240px;margin:0 auto;padding:8px 20px 0;min-height:600px}
-  .island-zone{position:relative;width:min(560px,92vw);margin:26px auto 0}
+  .island-zone{position:relative;width:min(560px,92vw);margin:26px auto 0;border:none;background:transparent;overflow:visible}
 
   /* floating island */
-  .island-scene{perspective:900px;position:relative;height:430px}
+  .island-scene{perspective:900px;position:relative;height:430px;border:none;background:transparent;overflow:visible}
   @media(max-width:560px){.island-scene{height:360px}}
   .island{
     position:absolute;left:50%;top:8px;width:min(500px,88vw);aspect-ratio:1/.92;
     transform:translateX(-50%);transform-style:preserve-3d;cursor:pointer;
+    border:none;background:transparent;overflow:visible;
     animation:islandBob 7s ease-in-out infinite;-webkit-tap-highlight-color:transparent;
   }
+  /* one unified island: grass mound + soil base drawn in a single SVG */
+  .island-art{position:absolute;inset:0;width:100%;height:100%;display:block;border:none;background:transparent;overflow:visible;
+    filter:drop-shadow(0 26px 28px rgba(5,3,18,.45)) drop-shadow(0 6px 12px rgba(140,255,180,.10))}
   @keyframes islandBob{0%,100%{margin-top:0}50%{margin-top:-14px}}
   .island-shadow{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:62%;height:30px;border-radius:50%;
     background:radial-gradient(ellipse at center, rgba(10,6,30,.55), transparent 68%);animation:shadowPulse 7s ease-in-out infinite}
   @keyframes shadowPulse{0%,100%{transform:translateX(-50%) scaleX(1);opacity:.85}50%{transform:translateX(-50%) scaleX(.86);opacity:.6}}
-  .island-top{
-    position:absolute;left:50%;top:0;transform:translateX(-50%) rotateX(58deg);transform-style:preserve-3d;
-    width:100%;aspect-ratio:1/1;border-radius:50%;
-    background:
-      radial-gradient(circle at 34% 30%, rgba(255,233,190,.35), transparent 42%),
-      radial-gradient(circle at 50% 50%, #7cc98f 0%, #4da56b 46%, #2f7d4e 74%, #256b41 100%);
-    box-shadow:0 0 0 6px rgba(190,255,205,.14), 0 0 64px rgba(140,255,180,.16), inset 0 -18px 44px rgba(10,50,26,.45);
-  }
-  .island-earth{
-    position:absolute;left:50%;top:23%;transform:translateX(-50%);
-    width:86%;height:56%;
-    background:linear-gradient(180deg,#8a5a44 0%, #6d4433 30%, #4c2e3e 68%, #33203a 100%);
-    clip-path:polygon(2% 0, 98% 0, 78% 34%, 63% 62%, 54% 88%, 50% 100%, 46% 88%, 36% 60%, 20% 32%);
-    filter:drop-shadow(0 22px 26px rgba(5,3,18,.5));
-  }
-  .island-earth::after{content:"";position:absolute;inset:0;background:radial-gradient(200px 90px at 24% 22%, rgba(255,201,163,.20), transparent 60%),radial-gradient(160px 80px at 76% 30%, rgba(196,176,245,.16), transparent 60%)}
-  .island-crystal{position:absolute;width:16px;height:26px;background:linear-gradient(160deg,#e6dcff,#9d83e8);clip-path:polygon(50% 0,100% 34%,78% 100%,22% 100%,0 34%);opacity:.9;box-shadow:0 0 16px rgba(196,176,245,.7)}
-  #garden{position:absolute;inset:0;transform-style:preserve-3d}
+  #garden{position:absolute;inset:0;transform-style:preserve-3d;border:none;background:transparent;overflow:visible}
   .gflower{position:absolute;transform-origin:50% 100%;animation:gsway var(--dur,4.5s) ease-in-out infinite alternate;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35));pointer-events:none}
   .gflower.blooming{animation:gbloom .9s cubic-bezier(.2,1.4,.4,1) both, gsway var(--dur,4.5s) ease-in-out .9s infinite alternate}
   @keyframes gsway{from{rotate:-2.4deg}to{rotate:2.4deg}}
   @keyframes gbloom{from{scale:0;opacity:0}to{scale:1;opacity:1}}
-  .can{position:absolute;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));pointer-events:none}
+  .can{position:absolute;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35)) drop-shadow(0 2px 3px rgba(255,255,255,.16));pointer-events:none}
+  .bee{filter:drop-shadow(0 6px 8px rgba(0,0,0,.30)) drop-shadow(0 1px 2px rgba(255,255,255,.20))}
   .bee{position:absolute;z-index:6;pointer-events:none;animation:beeFly var(--bd,9s) ease-in-out infinite alternate}
   @keyframes beeFly{0%{transform:translate(0,0)}33%{transform:translate(34px,-20px)}66%{transform:translate(-16px,-34px)}100%{transform:translate(20px,-8px)}}
   .sparkle-burst{position:absolute;z-index:9;pointer-events:none}
@@ -164,7 +152,7 @@
     box-shadow:0 24px 48px rgba(5,3,20,.5);transition:transform .35s ease;transform-style:preserve-3d}
   .polaroid-frame:hover{transform:perspective(800px) rotateY(-7deg) rotateX(4deg) scale(1.03)}
   .polaroid-label{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#9a7b8f;text-align:center;margin:0 0 8px}
-  .polaroid-frame img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px;background:#1a1a1a}
+  .polaroid-frame img{display:block;width:100%;aspect-ratio:1 / 1;object-fit:cover;object-position:center;border-radius:5px;background:#1a1a1a}
   .polaroid-cap{font-family:"Caveat",cursive;color:#4a3a35;font-size:18.5px;line-height:1.3;text-align:center;margin:9px 2px 0}
   .side-actions{left:6px;top:238px;display:flex;flex-direction:column;gap:12px}
   .action-btn{border:1px solid var(--glass-line);cursor:pointer;border-radius:999px;padding:13px 22px;
@@ -174,7 +162,8 @@
   .action-btn:hover{transform:translateY(-2px)}
   .action-btn:active{transform:scale(.97)}
   .vinyl-card{right:6px;top:308px;width:238px;background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 42px rgba(5,3,20,.38);padding:16px;text-align:center}
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 42px rgba(5,3,20,.38);
+    height:auto;min-height:fit-content;padding:16px;padding-bottom:16px;overflow:visible;text-align:center}
   .vinyl-wrap{position:relative;width:104px;height:104px;margin:2px auto 10px}
   .vinyl{width:104px;height:104px;border-radius:50%;position:relative;
     background:repeating-radial-gradient(circle at center, #191426 0 3px, #241c38 3px 6px);
@@ -196,7 +185,8 @@
   .eq i{transform-origin:50% 100%}
   #spotifyEmbed{min-height:80px}
   #spotifyEmbed iframe{display:block;width:100%;height:80px;border:0;border-radius:12px;background:#121212}
-  .spotify-link{display:inline-block;margin-top:10px;color:var(--peach);font-size:13.5px;font-weight:800;text-decoration:none}
+  .track-title{margin:10px 0 0;font-size:14px;font-weight:700;color:#fff;line-height:1.4;text-align:center}
+  .spotify-link{display:inline-block;margin-top:6px;color:var(--peach);font-size:13.5px;font-weight:800;text-decoration:none}
   .spotify-link:hover{text-decoration:underline}
 
   @media(max-width:1023px){
@@ -222,6 +212,7 @@
   .reason:hover{transform:translateY(-6px);box-shadow:0 26px 48px rgba(5,3,20,.42)}
   .reason .no{position:absolute;top:14px;left:18px;font-size:12px;font-weight:800;letter-spacing:.18em;color:var(--lav);opacity:.85}
   .reason .illo{display:flex;justify-content:center;padding:20px 0 6px}
+  .reason .illo svg{filter:drop-shadow(0 10px 14px rgba(5,3,20,.38)) drop-shadow(0 2px 3px rgba(255,255,255,.14)) drop-shadow(0 18px 22px rgba(10,6,30,.22))}
   .reason h3{margin:8px 0 7px;font-size:17.5px;font-family:"Playfair Display",serif;font-weight:700}
   .reason p{margin:0;color:var(--muted);line-height:1.65;font-size:14.5px}
 
@@ -230,12 +221,15 @@
   .envelope-glow{position:absolute;bottom:-40px;left:50%;transform:translateX(-50%);width:min(560px,90vw);height:220px;border-radius:50%;
     background:radial-gradient(ellipse at center, rgba(255,201,163,.20), transparent 68%);pointer-events:none}
   .envelope{position:relative;width:min(430px,92vw);cursor:pointer;background:none;border:0;padding:0;text-align:center;-webkit-tap-highlight-color:transparent}
-  .envelope-preview{position:relative;z-index:1;width:82%;margin:0 auto -64px;background:#fffaf0;color:#4a3a35;border-radius:12px 12px 0 0;
-    padding:20px 22px 78px;box-shadow:0 -10px 34px rgba(5,3,20,.30);transform:rotate(-.6deg);text-align:left}
-  .envelope-preview .kicker{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#c2703d;margin:0 0 8px}
-  .envelope-preview .prev-text{font-family:"Playfair Display",serif;font-style:italic;font-size:18.5px;line-height:1.45;margin:0 0 8px;color:#3a2c28}
-  .envelope-preview .prev-sign{font-family:"Caveat",cursive;font-size:21px;color:#b45a7d;margin:0}
-  .envelope-body{position:relative;z-index:2;filter:drop-shadow(0 22px 34px rgba(5,3,20,.45))}
+  .envelope-preview{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    width:82%;max-width:340px;min-height:150px;margin:0 auto -28px;background:#fffaf0;color:#2b213a;border-radius:12px;
+    padding:18px 20px;box-shadow:0 -10px 34px rgba(5,3,20,.30);transform:rotate(-.6deg);text-align:center}
+  .envelope-preview .kicker{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#2b213a;opacity:.62;margin:0 0 8px;text-align:center}
+  .envelope-preview .prev-text{font-family:"Playfair Display",serif;font-style:italic;font-size:18.5px;line-height:1.45;margin:0 0 8px;color:#2b213a;text-align:center}
+  .envelope-preview .prev-sign{font-family:"Caveat",cursive;font-size:21px;color:#2b213a;margin:0;text-align:center}
+  .envelope-pocket{display:block;position:relative;z-index:2;overflow:hidden;border-radius:8px 8px 16px 16px;
+    filter:drop-shadow(0 22px 34px rgba(5,3,20,.45))}
+  .envelope-body{position:relative;z-index:2}
   .envelope-cta{margin-top:16px;color:var(--muted);font-size:13.5px;font-weight:600}
   .page-end{height:calc(30px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
 
@@ -263,4 +257,4 @@
     .island,.gflower,.bee,.firefly-dot,.vinyl,.eq i,.bob,.sway,.entry-cta,.playing-label .pulse,.island-shadow{animation:none !important}
     .modal,.modal-card,.reason,.entry{transition:none}
     html{scroll-behavior:auto}
-                      }
+  }
