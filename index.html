@@ -373,8 +373,6 @@
     </div>
   </div>
 
-  <p class="hint">The garden grows on its own now — a new flower blooms every few seconds 🌸 You can still tap the garden for one more.</p>
-
   <div class="controls" style="padding-bottom:6px">
     <button class="btn btn-ghost" id="heartsBtn" type="button">💗 &nbsp;Send hearts</button>
     <button class="btn btn-gold" id="letterBtn" type="button">✉️ &nbsp;Read the letter</button>
@@ -394,7 +392,6 @@
   <div class="wrap">
 
     <h2 class="section-title">Why a garden? <em>Because words run out.</em></h2>
-    <p class="lead">Some nights, “I miss you” feels too small. So this page does what the reference video does — it turns feelings into flowers. Each one blooms, sways, and stays. Just like the thought of her.</p>
 
     <div class="reasons">
       <div class="reason">
@@ -436,15 +433,9 @@
       <a class="btn btn-primary" style="text-decoration:none" href="mailto:?subject=I%20miss%20you%20%E2%80%94%20I%20grew%20you%20a%20garden&body=Hey%2C%20I%20miss%20you%20a%20lot.%20I%20made%20you%20a%20little%20night%20garden%20full%20of%20flowers.%20Every%20flower%20there%20is%20a%20thought%20of%20you.%20%F0%9F%8C%B8">Send this feeling by email</a>
       <button class="btn btn-ghost" id="copyBtn" type="button">Copy a short message</button>
     </div>
-    <p class="note-small" id="copyNote">Short message: “I miss you a lot. I grew you a garden of flowers that never wilts. Every one of them is me thinking of you. 🌸”</p>
 
   </div>
 </div>
-
-<footer>
-  Inspired by the coded flowers video by <a href="https://www.tiktok.com/@mayz.love/video/7521686264496655647" target="_blank" rel="noopener">@mayz.love on TikTok</a> — pink flowers, floating hearts, and a dark quiet night.<br>
-  Built as a vibe code for the nights when you miss her a lot.
-</footer>
 
 <script>
 /* --- Built-in soft music ---
@@ -925,13 +916,12 @@
 
   document.getElementById('copyBtn').addEventListener('click', function(){
     var text='I miss you a lot. I grew you a garden of flowers that never wilts. Every one of them is me thinking of you. 🌸';
-    var note=document.getElementById('copyNote');
+    var btn=document.getElementById('copyBtn');
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){
-        note.textContent='Copied. Now paste it and send it to her. 🌸';
-      }).catch(function(){ note.textContent='Copy did not work here — the message is written just above, long-press to copy it.'; });
-    } else {
-      note.textContent='The message is written just above — long-press to copy it.';
+        if(btn) btn.textContent='Copied 🌸';
+        setTimeout(function(){ if(btn) btn.textContent='Copy a short message'; }, 2200);
+      }).catch(function(){});
     }
   });
 
