@@ -11,20 +11,20 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#070b16;
-    --bg2:#0c1428;
+    --bg:#06120b;
+    --bg2:#0a1f13;
     --ink:#f6eef2;
-    --muted:#c9b8c6;
-    --pink:#ff8fab;
-    --pink-soft:#ffb7c5;
-    --pink-pale:#ffc2d1;
-    --pink-deep:#fb6f92;
+    --muted:#b9d3c0;
+    --pink:#5fd68a;
+    --pink-soft:#a9e5bb;
+    --pink-pale:#d3f4dc;
+    --pink-deep:#2fbf71;
     --green:#40916c;
     --green-light:#74c69d;
     --green-dark:#1b4332;
     --gold:#ffe08a;
-    --card:#121a30;
-    --line:rgba(255,183,197,.22);
+    --card:#0f2417;
+    --line:rgba(169,229,187,.22);
     --bottom-padding:0px;
   }
   *{box-sizing:border-box}
@@ -38,7 +38,6 @@
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
   }
   button{min-height:44px}
-  body.entry-open{overflow:hidden}
 
   /* ---------- TAP-TO-OPEN ENTRY ---------- */
   .entry{
@@ -46,9 +45,9 @@
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;padding:28px 22px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     background:
-      radial-gradient(800px 480px at 50% -8%, rgba(255,143,171,.16), transparent 62%),
+      radial-gradient(800px 480px at 50% -8%, rgba(95,214,138,.16), transparent 62%),
       radial-gradient(620px 380px at 88% 18%, rgba(116,198,157,.09), transparent 60%),
-      linear-gradient(180deg,#070b16 0%, #0a1122 58%, #0d1a1a 100%);
+      linear-gradient(180deg,#06120b 0%, #081a10 58%, #0a2415 100%);
     transition:opacity .65s ease, visibility .65s ease, transform .65s ease;
     -webkit-tap-highlight-color:transparent;outline:none;
   }
@@ -71,23 +70,17 @@
   }
   .entry-title em{font-style:italic;color:var(--pink);font-weight:600}
   .entry-sub{color:var(--muted);font-size:clamp(15px,2.8vw,17.5px);line-height:1.65;margin:0 0 20px;max-width:440px}
-  .entry-song{
-    display:inline-flex;align-items:center;gap:9px;
-    background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;
-    padding:9px 16px;font-size:14px;font-weight:700;color:#ffe3ec;margin-bottom:26px;
-  }
-  .entry-song .note{color:var(--pink);font-size:16px;line-height:1}
   .entry-cta{
     display:inline-flex;align-items:center;gap:10px;
     background:linear-gradient(135deg,var(--pink-deep),var(--pink));color:#fff;
     font-weight:800;font-size:17px;padding:16px 28px;border-radius:999px;border:0;
-    box-shadow:0 14px 34px rgba(251,111,146,.38);
+    box-shadow:0 14px 34px rgba(47,191,113,.38);
     animation:entryPulse 1.9s ease-in-out infinite;
   }
   @keyframes entryPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
   .entry-cta svg{flex:none}
   .entry-hint{margin:14px 0 0;color:#9fb0a8;font-size:13.5px;line-height:1.5;min-height:20px}
-  .entry-hint.playing{color:#ffe3ec;font-weight:700}
+  .entry-hint.playing{color:#e2f7e7;font-weight:700}
   .entry-flowers{display:flex;align-items:flex-end;gap:6px;margin-top:30px;opacity:.95}
   .entry-flowers svg{display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
 
@@ -99,9 +92,9 @@
     flex-direction:column;
     overflow:hidden;
     background:
-      radial-gradient(900px 500px at 50% -10%, rgba(255,143,171,.14), transparent 60%),
+      radial-gradient(900px 500px at 50% -10%, rgba(95,214,138,.14), transparent 60%),
       radial-gradient(700px 420px at 85% 20%, rgba(116,198,157,.08), transparent 60%),
-      linear-gradient(180deg,#070b16 0%, #0a1122 55%, #0d1a1a 100%);
+      linear-gradient(180deg,#06120b 0%, #081a10 55%, #0a2415 100%);
   }
   #stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}
   .moon{
@@ -134,7 +127,7 @@
   .counter{
     margin-top:14px;display:inline-flex;align-items:center;gap:8px;
     background:rgba(255,255,255,.06);border:1px solid var(--line);
-    padding:8px 14px;border-radius:999px;font-size:13.5px;font-weight:700;color:#ffe3ec;
+    padding:8px 14px;border-radius:999px;font-size:13.5px;font-weight:700;color:#e2f7e7;
     backdrop-filter:blur(6px);
   }
   .counter b{color:white;font-size:15px}
@@ -178,7 +171,7 @@
     100%{transform:translateY(-46vh) translateX(var(--hx,20px)) scale(1.05) rotate(var(--hr,10deg));opacity:0}
   }
   .heart-ring{
-    position:absolute;border:1.5px solid rgba(255,143,171,.55);border-radius:50%;
+    position:absolute;border:1.5px solid rgba(95,214,138,.55);border-radius:50%;
     display:grid;place-items:center;pointer-events:none;z-index:1;
     animation:ringfloat 6s ease-in-out infinite alternate;
   }
@@ -198,7 +191,7 @@
     transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
   }
   .btn:active{transform:scale(.97)}
-  .btn-primary{background:linear-gradient(135deg,var(--pink-deep),var(--pink));color:white;box-shadow:0 10px 26px rgba(251,111,146,.35)}
+  .btn-primary{background:linear-gradient(135deg,var(--pink-deep),var(--pink));color:white;box-shadow:0 10px 26px rgba(47,191,113,.35)}
   .btn-ghost{background:rgba(255,255,255,.07);color:var(--ink);border:1px solid rgba(255,255,255,.16)}
   .btn-gold{background:#ffe9a8;color:#4a3200;box-shadow:0 10px 24px rgba(255,224,138,.22)}
 
@@ -208,15 +201,11 @@
     padding:0 0 calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     text-align:center;
   }
-  .music-label{
-    font-family:"Caveat",cursive;font-size:22px;color:var(--pink-soft);margin:0 0 8px;line-height:1.2;
-  }
-  .music-label span{color:var(--muted);font-family:"Nunito Sans",sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.02em}
   .music-wrap iframe{display:block;width:100%;height:80px;border:0;border-radius:12px;background:#121212;box-shadow:0 14px 32px rgba(0,0,0,.45)}
   #spotifyEmbed{min-height:80px}
   .music-status{
     display:inline-flex;align-items:center;gap:7px;margin:0 0 8px;
-    background:rgba(255,143,171,.12);border:1px solid var(--line);color:#ffe3ec;
+    background:rgba(95,214,138,.12);border:1px solid var(--line);color:#e2f7e7;
     font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;line-height:1.3;
   }
   .music-status .pulse{width:8px;height:8px;border-radius:50%;background:var(--pink);flex:none;animation:pulse 1.4s ease-in-out infinite}
@@ -227,7 +216,7 @@
   /* toast line that appears when a flower grows */
   .toast{
     position:absolute;left:50%;bottom:118px;transform:translateX(-50%) translateY(8px);
-    z-index:7;background:rgba(10,16,32,.88);border:1px solid var(--line);color:#ffe3ec;
+    z-index:7;background:rgba(6,20,12,.88);border:1px solid var(--line);color:#e2f7e7;
     font-family:"Caveat",cursive;font-size:24px;padding:6px 18px 8px;border-radius:999px;
     opacity:0;pointer-events:none;transition:.35s ease;white-space:nowrap;max-width:92vw;
     overflow:hidden;text-overflow:ellipsis;
@@ -250,7 +239,7 @@
     font-family:"Caveat",cursive;color:#4a3a35;font-size:19px;line-height:1.25;
     text-align:center;margin-top:9px;
   }
-  .polaroid .cap b{color:#c94f6d;font-size:20px}
+  .polaroid .cap b{color:#2e9e5b;font-size:20px}
   .pop-close{
     position:absolute;top:-10px;right:-10px;width:30px;height:30px;min-height:30px;border-radius:50%;
     border:0;background:var(--pink-deep);color:#fff;font-size:16px;line-height:1;cursor:pointer;
@@ -258,7 +247,7 @@
   }
 
   /* ---------- BELOW THE GARDEN ---------- */
-  .below{background:linear-gradient(180deg,#0d1a1a, var(--bg) 22%);padding:8px 18px 56px}
+  .below{background:linear-gradient(180deg,#0a2415, var(--bg) 22%);padding:8px 18px 56px}
   .wrap{max-width:760px;margin:0 auto}
   .section-title{font-family:"Playfair Display",serif;font-size:clamp(26px,5vw,36px);margin:34px 0 6px;line-height:1.15}
   .section-title em{color:var(--pink);font-style:italic}
@@ -279,10 +268,10 @@
     padding:26px 24px 22px;position:relative;box-shadow:0 24px 50px rgba(0,0,0,.4);
     transform:rotate(-.4deg);
   }
-  .letter::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;border-radius:18px 18px 0 0;background:repeating-linear-gradient(90deg,var(--pink) 0 18px,#fff 18px 28px,#7fb6d9 28px 46px,#fff 46px 56px)}
-  .letter .dear{font-family:"Caveat",cursive;font-size:30px;color:#c94f6d;margin:4px 0 8px}
+  .letter::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;border-radius:18px 18px 0 0;background:repeating-linear-gradient(90deg,var(--pink) 0 18px,#fff 18px 28px,#74c69d 28px 46px,#fff 46px 56px)}
+  .letter .dear{font-family:"Caveat",cursive;font-size:30px;color:#2e9e5b;margin:4px 0 8px}
   .letter p{line-height:1.75;font-size:16px;margin:0 0 12px;color:#4a3a35}
-  .letter .sign{font-family:"Caveat",cursive;font-size:26px;color:#c94f6d;text-align:right;margin-top:6px}
+  .letter .sign{font-family:"Caveat",cursive;font-size:26px;color:#2e9e5b;text-align:right;margin-top:6px}
   .letter .ps{font-size:13.5px;color:#8a746c}
 
   .send-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
@@ -299,22 +288,21 @@
 </head>
 <body class="entry-open">
 
-<div class="entry" id="entryScreen" role="button" tabindex="0" aria-label="Tap to open the garden and play Cry by Cigarettes After Sex">
+<div class="entry" id="entryScreen" role="button" tabindex="0" aria-label="Tap to open the garden">
   <div class="entry-moon" aria-hidden="true"></div>
   <div class="entry-inner">
     <span class="entry-for">for you, wherever you are tonight</span>
     <p class="entry-title">I miss <em>you.</em></p>
     <p class="entry-sub">I grew you a garden that never sleeps.<br>And I saved you a song to open it with.</p>
-    <div class="entry-song"><span class="note" aria-hidden="true">♪</span><span>Cry — Cigarettes After Sex</span></div>
     <span class="entry-cta">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 21C7 16.5 2 13 2 8.8 2 5.9 4.2 4 6.8 4c1.9 0 3.7 1 5.2 2.7C13.5 5 15.3 4 17.2 4 19.8 4 22 5.9 22 8.8c0 4.2-5 7.7-10 12.2z"/></svg>
       Tap anywhere to open
     </span>
     <p class="entry-hint" id="entryHint">One tap starts the music and opens the garden</p>
     <div class="entry-flowers" aria-hidden="true">
-      <svg width="52" height="108" viewBox="0 0 100 210" fill="none"><path d="M50 208 C46 160 44 120 50 62" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/><path d="M49 165 C30 160 20 148 18 132 C34 134 46 146 49 165Z" fill="#40916c"/><g><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffb7c5"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ff8fab" transform="rotate(72 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffc2d1" transform="rotate(144 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffb7c5" transform="rotate(216 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ff8fab" transform="rotate(288 50 52)"/><circle cx="50" cy="52" r="10" fill="#ffe08a"/><circle cx="50" cy="52" r="5.5" fill="#ffb703"/></g></svg>
-      <svg width="64" height="134" viewBox="0 0 100 210" fill="none"><path d="M50 208 C46 160 44 120 50 62" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/><path d="M51 145 C68 138 76 126 78 110 C62 114 53 126 51 145Z" fill="#2d6a4f"/><g><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffc2d1"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#fb6f92" transform="rotate(72 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffb7c5" transform="rotate(144 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffc2d1" transform="rotate(216 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#fb6f92" transform="rotate(288 50 52)"/><circle cx="50" cy="52" r="10" fill="#ffe08a"/><circle cx="50" cy="52" r="5.5" fill="#ffb703"/></g></svg>
-      <svg width="52" height="108" viewBox="0 0 100 210" fill="none"><path d="M50 208 C46 160 44 120 50 62" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/><path d="M49 165 C30 160 20 148 18 132 C34 134 46 146 49 165Z" fill="#40916c"/><g><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffb7c5"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ff8fab" transform="rotate(72 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffc2d1" transform="rotate(144 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ffb7c5" transform="rotate(216 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#ff8fab" transform="rotate(288 50 52)"/><circle cx="50" cy="52" r="10" fill="#ffe08a"/><circle cx="50" cy="52" r="5.5" fill="#ffb703"/></g></svg>
+      <svg width="52" height="108" viewBox="0 0 100 210" fill="none"><path d="M50 208 C46 160 44 120 50 62" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/><path d="M49 165 C30 160 20 148 18 132 C34 134 46 146 49 165Z" fill="#40916c"/><g><ellipse cx="50" cy="30" rx="13" ry="21" fill="#a9e5bb"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#5fd68a" transform="rotate(72 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#d3f4dc" transform="rotate(144 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#a9e5bb" transform="rotate(216 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#5fd68a" transform="rotate(288 50 52)"/><circle cx="50" cy="52" r="10" fill="#ffe08a"/><circle cx="50" cy="52" r="5.5" fill="#ffb703"/></g></svg>
+      <svg width="64" height="134" viewBox="0 0 100 210" fill="none"><path d="M50 208 C46 160 44 120 50 62" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/><path d="M51 145 C68 138 76 126 78 110 C62 114 53 126 51 145Z" fill="#2d6a4f"/><g><ellipse cx="50" cy="30" rx="13" ry="21" fill="#d3f4dc"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#2fbf71" transform="rotate(72 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#a9e5bb" transform="rotate(144 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#d3f4dc" transform="rotate(216 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#2fbf71" transform="rotate(288 50 52)"/><circle cx="50" cy="52" r="10" fill="#ffe08a"/><circle cx="50" cy="52" r="5.5" fill="#ffb703"/></g></svg>
+      <svg width="52" height="108" viewBox="0 0 100 210" fill="none"><path d="M50 208 C46 160 44 120 50 62" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/><path d="M49 165 C30 160 20 148 18 132 C34 134 46 146 49 165Z" fill="#40916c"/><g><ellipse cx="50" cy="30" rx="13" ry="21" fill="#a9e5bb"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#5fd68a" transform="rotate(72 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#d3f4dc" transform="rotate(144 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#a9e5bb" transform="rotate(216 50 52)"/><ellipse cx="50" cy="30" rx="13" ry="21" fill="#5fd68a" transform="rotate(288 50 52)"/><circle cx="50" cy="52" r="10" fill="#ffe08a"/><circle cx="50" cy="52" r="5.5" fill="#ffb703"/></g></svg>
     </div>
   </div>
 </div>
@@ -329,7 +317,7 @@
     <p class="rotator" id="rotator">So I grew you a garden that never sleeps.</p>
     <div>
       <span class="counter">
-        <svg class="dot-heart" viewBox="0 0 24 24" fill="#ff8fab" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.3 5 5.7 5c1.9 0 3.4 1 4.3 2.4h4C15 6 16.5 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.3 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg>
+        <svg class="dot-heart" viewBox="0 0 24 24" fill="#5fd68a" aria-hidden="true"><path d="M12 21s-7.5-4.7-10-9.3C.4 8.6 2.3 5 5.7 5c1.9 0 3.4 1 4.3 2.4h4C15 6 16.5 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.3 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg>
         <span><b id="count">5</b>&nbsp;flowers grown thinking of you</span>
       </span>
     </div>
@@ -379,12 +367,11 @@
   </div>
 
   <div class="music-wrap" aria-label="Song playing for her">
-    <p class="music-label">Cry — Cigarettes After Sex &nbsp;<span>started when you tapped to open</span></p>
-    <p class="music-status" id="musicStatus"><span class="pulse" aria-hidden="true"></span><span id="musicStatusText">Starting “Cry” for you…</span></p>
+    <p class="music-status" id="musicStatus"><span class="pulse" aria-hidden="true"></span><span id="musicStatusText">Starting the music for you…</span></p>
     <div id="spotifyEmbed">
-      <iframe id="spotifyFrame" src="https://open.spotify.com/embed/track/7mDTvYD2ieE4Q28XFziMfJ?utm_source=generator&amp;theme=0&amp;autoplay=1" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="Cry by Cigarettes After Sex on Spotify"></iframe>
+      <iframe id="spotifyFrame" src="https://open.spotify.com/embed/track/7mDTvYD2ieE4Q28XFziMfJ?utm_source=generator&amp;theme=0&amp;autoplay=1" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="Song on Spotify"></iframe>
     </div>
-    <a class="music-link" href="https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ" target="_blank" rel="noopener">Open “Cry” in Spotify ↗</a>
+    <a class="music-link" href="https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ" target="_blank" rel="noopener">Open the song in Spotify ↗</a>
   </div>
 </section>
 
@@ -589,7 +576,7 @@
             if(playing){
               // The real song is playing — fade the built-in tune out.
               if(window.__stopAmbientMusic) window.__stopAmbientMusic();
-              setStatus('Now playing — “Cry” by Cigarettes After Sex ♪');
+              setStatus('Now playing ♪');
               var hint = document.getElementById('entryHint');
               if(hint){
                 hint.textContent = '♪ Now playing — tap anywhere to step into the garden';
@@ -606,7 +593,7 @@
       setTimeout(function(){
         if(!playing){
           if(window.__ambientPlaying && window.__ambientPlaying()){
-            setStatus('Soft music is playing ♪ — “Cry” is in the player below');
+            setStatus('Soft music is playing ♪ — the song is in the player below');
           } else {
             setStatus('Tap to open above — the music starts with it ♪');
           }
@@ -644,7 +631,7 @@
     });
     var status = document.getElementById('musicStatusText');
     if(status && status.textContent.indexOf('Now playing') === -1){
-      status.textContent = 'Starting “Cry” for you…';
+      status.textContent = 'Starting the music for you…';
     }
   }
   function openGarden(){
@@ -678,10 +665,10 @@
   var toast = document.getElementById('toast');
   var count = 5;
   var pinks = [
-    ['#ffc2d1','#ffb7c5','#ff8fab'],
-    ['#ffd6e0','#ffc2d1','#fb6f92'],
-    ['#ffe0e9','#ffb7c5','#ff8fab'],
-    ['#ffc2d1','#ffafcc','#fb6f92']
+    ['#d3f4dc','#a9e5bb','#5fd68a'],
+    ['#e6f7d4','#d3f4dc','#2fbf71'],
+    ['#fef6d8','#a9e5bb','#5fd68a'],
+    ['#d3f4dc','#95d5b2','#2fbf71']
   ];
   var toastLines = [
     'this one is for you','thinking of you again','miss you, always',
@@ -725,7 +712,7 @@
     el.style.zIndex = String(2 + Math.floor(Math.random()*4));
     el.innerHTML = flowerSVG(w,h,palette);
     el.setAttribute('role','img');
-    el.setAttribute('aria-label','A pink flower for her');
+    el.setAttribute('aria-label','A green flower for her');
     el.addEventListener('click', function(e){
       e.stopPropagation();
       burstHearts(el.offsetLeft + w/2, wrap.clientHeight - 40 - h + 30, 5);
@@ -740,7 +727,7 @@
     return el;
   }
 
-  // starter garden — matches the reference: a cluster of 5 pink flowers in the middle
+  // starter garden — matches the reference: a cluster of 5 green flowers in the middle
   [38,47,55,63,50].forEach(function(x,i){
     addFlower(x, {h:[165,195,175,185,215][i], animate:false});
   });
@@ -751,7 +738,7 @@
     r.className='heart-ring';
     r.style.left=left+'%'; r.style.bottom=bottom+'px';
     r.style.width=size+'px'; r.style.height=size+'px';
-    r.innerHTML='<svg width="'+(size*0.52)+'" height="'+(size*0.52)+'" viewBox="0 0 24 24" fill="#ff8fab"><path d="M12 21C7 16.5 2 13 2 8.8 2 5.9 4.2 4 6.8 4c1.9 0 3.7 1 5.2 2.7C13.5 5 15.3 4 17.2 4 19.8 4 22 5.9 22 8.8c0 4.2-5 7.7-10 12.2z"/></svg>';
+    r.innerHTML='<svg width="'+(size*0.52)+'" height="'+(size*0.52)+'" viewBox="0 0 24 24" fill="#5fd68a"><path d="M12 21C7 16.5 2 13 2 8.8 2 5.9 4.2 4 6.8 4c1.9 0 3.7 1 5.2 2.7C13.5 5 15.3 4 17.2 4 19.8 4 22 5.9 22 8.8c0 4.2-5 7.7-10 12.2z"/></svg>';
     wrap.appendChild(r);
   }
   addRing(10,210,74); addRing(84,150,58); addRing(76,300,44);
@@ -783,7 +770,7 @@
     ctx.clearRect(0,0,canvas.width,canvas.height);
     stars.forEach(function(s){
       var tw = reduce ? .8 : .55 + .45*Math.sin(t/900 + s.p);
-      ctx.globalAlpha=tw; ctx.fillStyle='#ffeef5';
+      ctx.globalAlpha=tw; ctx.fillStyle='#eafbee';
       ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
     });
     ctx.globalAlpha=1;
@@ -795,14 +782,14 @@
   function heartEl(size, color){
     var s=document.createElement('div');
     s.className='heart-float';
-    s.innerHTML='<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(color||'#ff8fab')+'"><path d="M12 21C7 16.5 2 13 2 8.8 2 5.9 4.2 4 6.8 4c1.9 0 3.7 1 5.2 2.7C13.5 5 15.3 4 17.2 4 19.8 4 22 5.9 22 8.8c0 4.2-5 7.7-10 12.2z"/></svg>';
+    s.innerHTML='<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="'+(color||'#5fd68a')+'"><path d="M12 21C7 16.5 2 13 2 8.8 2 5.9 4.2 4 6.8 4c1.9 0 3.7 1 5.2 2.7C13.5 5 15.3 4 17.2 4 19.8 4 22 5.9 22 8.8c0 4.2-5 7.7-10 12.2z"/></svg>';
     return s;
   }
   function burstHearts(cx, topY, n){
     for(var i=0;i<(n||10);i++){
       (function(i){
         setTimeout(function(){
-          var h=heartEl(14+Math.random()*20, Math.random()>.5?'#ff8fab':'#ffb7c5');
+          var h=heartEl(14+Math.random()*20, Math.random()>.5?'#5fd68a':'#a9e5bb');
           h.style.left=(cx + (Math.random()*70-35))+'px';
           h.style.top=topY+'px';
           h.style.setProperty('--hx',(Math.random()*70-35)+'px');
