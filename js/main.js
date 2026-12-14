@@ -11,10 +11,13 @@
        (ease-out-back, staggered like the program), then the whole
        bouquet spins continuously at a slight tilt. Tapping the
        bouquet pauses/resumes the spin, like the space key.
-       Messages type letter by letter at 28 chars/sec, like the
+       Messages type letter by letter at a readable pace, like the
        program: her quote, then the sunshine quote, then her quote
        again, held. Falling hearts, drifting petals, twinkling
-       stars and circling fireflies included, same counts. --- */
+       stars and circling fireflies included, same counts.
+       ALL motion is derived from wall-clock time and driven by
+       plain timers in addition to animation frames, so nothing
+       freezes when animation frames stall. --- */
 (function(){
   var canvas = document.getElementById('bouquetCanvas');
   var stage = document.getElementById('bouquetStage');
@@ -59,7 +62,7 @@
   }
 
   /* ---------- constants, straight from bouqet.py ---------- */
-  var SPIN_SPEED = 0.55, TILT = 0.30, CAM_DIST = 4.0, TYPE_CPS = 28.0;
+  var SPIN_SPEED = 0.55, TILT = 0.30, CAM_DIST = 4.0, TYPE_CPS = 18.0;
   var NUM_HEARTS = 16, NUM_PETALS = 26;
   var HEART_CH = '♥';
   var SHADE = '.:-=+*%@', PETAL_SHADE = '.:+*#%', CORE_SHADE = '.:-=+*';
@@ -784,26 +787,18 @@
     }
   }
 
-  /* falling hearts and drifting petals (screen space, like the program) */
+  /* falling hearts and drifting petals (screen space, like the
+     program). Each one is a pure function of the wall-clock scene
+     time t — phase + speed * t — so its position is always right
+     for "now", however few frames actually got painted. */
   var hearts = [], petals = [];
-  function updateParticles(dt){
-    while(hearts.length < NUM_HEARTS)
+  (function initParticles(){
+    var i;
+    for(i=0;i<NUM_HEARTS;i++)
       hearts.push([Math.random(), Math.random() * 1.25, 0.10 + Math.random() * 0.07, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
-    while(petals.length < NUM_PETALS)
+    for(i=0;i<NUM_PETALS;i++)
       petals.push([Math.random(), Math.random() * 1.25, 0.14 + Math.random() * 0.08, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
-    var gi, grp;
-    for(gi=0; gi<2; gi++){
-      grp = gi === 0 ? hearts : petals;
-      for(var hi=0; hi<grp.length; hi++){
-        var h = grp[hi];
-        h[1] -= h[2] * dt;
-        if(h[1] < 0){
-          h[0] = Math.random(); h[1] = 1.0;
-          h[4] = (gi === 0 ? HEART_COLORS : PETAL_COLORS)[Math.floor(Math.random() * 6)];
-        }
-      }
-    }
-  }
+  })();
 
   function renderFrame(t, ang){
     chars.fill(32); colors.fill(0); zbuf.fill(-1e9);
@@ -812,7 +807,7 @@
     cam.ct = Math.cos(tilt); cam.st = Math.sin(tilt);
     cam.sxs = scale * 2.0;
     cam.cx = cols / 2;
-    cam.cy = 2 + (TOP_Y - PIVOT_Y) * scale;
+    cam.cy = 2 + (1.30 - PIVOT_Y) * scale;
     var i, p;
 
     for(i=0;i<scene.stars.length;i++){
@@ -826,13 +821,13 @@
       var hh2 = hearts[i];
       var hcol = Math.floor((hh2[0] + 0.03 * Math.sin(t * 1.2 + hh2[3])) * cols) % cols;
       if(hcol < 0) hcol += cols;
-      plot(hcol, Math.floor(hh2[1] * rows), -50, 9829, hh2[4]);
+      plot(hcol, Math.floor((1.25 - ((hh2[1] + t * hh2[2]) % 1.25)) * rows), -50, 9829, hh2[4]);
     }
     for(i=0;i<petals.length;i++){
       var pp = petals[i];
       var pcol = Math.floor((pp[0] + 0.07 * Math.sin(t * 0.9 + pp[3])) * cols) % cols;
       if(pcol < 0) pcol += cols;
-      plot(pcol, Math.floor(pp[1] * rows), -50, PETAL_CHARS[Math.floor(t * 2.2 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
+      plot(pcol, Math.floor((1.25 - ((pp[1] + t * pp[2]) % 1.25)) * rows), -50, PETAL_CHARS[Math.floor(t * 2.2 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
     }
 
     drawCore();
@@ -901,41 +896,61 @@
 
   /* ================= messages: type, hold, erase, next =================
      Her quote first, then the sunshine quote, then her quote again —
-     and there it stays. No joke lines. */
+     and there it stays. No joke lines. The typewriter runs on its
+     OWN wall-clock timer, completely separate from the render loop:
+     it starts empty the moment the page opens and types letter by
+     letter at TYPE_CPS, so the typing is visibly in progress for
+     seconds even in a browser whose frames stall. */
   var MESSAGES = [
     'If I had a single flower for every time I think about you, I could walk forever in my garden.',
     'A flower cannot blossom without sunshine, and a man cannot live without love.'
   ];
-  var msgIdx = 0, msgT0 = 0.9, lastMsg = false, msgDone = false;
-  function msgPhase(n, tt){
-    var typeD = n / TYPE_CPS;
-    var hold = 2.6 + 0.03 * n;
-    var eraseD = 0.9;
-    if(tt < 0) return [0, 0, false];
-    if(tt < typeD) return [0, Math.floor(tt * TYPE_CPS), false];
-    if(tt < typeD + hold) return [0, n, false];
-    if(tt < typeD + hold + eraseD) return [Math.floor((tt - typeD - hold) / eraseD * n), n, false];
-    return [n, n, tt > typeD + hold + eraseD + 0.5];
-  }
   var lastShown = null;
   function setQuote(s){
     if(s !== lastShown){ lastShown = s; if(typedEl) typedEl.textContent = s; }
   }
-  function updateMessage(t){
-    if(msgDone || !typedEl) return;
-    var text = MESSAGES[msgIdx], n = text.length;
-    var tt = t - msgT0;
-    if(lastMsg && tt >= n / TYPE_CPS){ setQuote(text); msgDone = true; return; }
-    var ph = msgPhase(n, tt);
-    if(ph[2]){
-      if(msgIdx === 0){ msgIdx = 1; msgT0 = t; }
-      else { msgIdx = 0; msgT0 = t; lastMsg = true; }
-      setQuote('');
-      return;
+  function messageAt(e){
+    var n1 = MESSAGES[0].length, n2 = MESSAGES[1].length;
+    var segs = [
+      ['type',  MESSAGES[0], n1 / TYPE_CPS],
+      ['hold',  MESSAGES[0], 2.6 + 0.03 * n1],
+      ['erase', MESSAGES[0], 0.9],
+      ['gap',   '',          0.5],
+      ['type',  MESSAGES[1], n2 / TYPE_CPS],
+      ['hold',  MESSAGES[1], 2.6 + 0.03 * n2],
+      ['erase', MESSAGES[1], 0.9],
+      ['gap',   '',          0.5],
+      ['type',  MESSAGES[0], n1 / TYPE_CPS]
+    ];
+    var acc = 0;
+    var blink = Math.floor(performance.now() / 300) % 2 === 0;
+    for(var i=0;i<segs.length;i++){
+      var kind = segs[i][0], text = segs[i][1], dur = segs[i][2];
+      if(e < acc + dur){
+        var lt = e - acc, out = '';
+        if(kind === 'type'){
+          var shown = Math.min(text.length, Math.floor(lt * TYPE_CPS));
+          out = text.substring(0, shown) + (shown < text.length && blink ? '_' : '');
+        } else if(kind === 'hold'){
+          out = text;
+        } else if(kind === 'erase'){
+          var left = text.length - Math.floor(lt / dur * text.length);
+          out = text.substring(0, Math.max(0, left));
+        }
+        return {text: out, done: false};
+      }
+      acc += dur;
     }
-    var typing = ph[0] === 0 && ph[1] < n && Math.floor(t * 3) % 2 === 0;
-    setQuote(text.substring(ph[0], ph[1]) + (typing ? '_' : ''));
+    return {text: MESSAGES[0], done: true};
   }
+  var typeStart = null, typeDone = false;
+  function tickType(){
+    if(typeStart === null || typeDone || !typedEl) return;
+    var r = messageAt((performance.now() - typeStart) / 1000);
+    setQuote(r.text);
+    if(r.done) typeDone = true;
+  }
+  setInterval(tickType, 50);
 
   /* ================= sizing ================= */
   function fit(){
@@ -945,7 +960,11 @@
     cellW = w / newCols;
     cellH = cellW * 1.98;
     var newScale = Math.max(1, (newCols - 2) / 3.5);
-    var newRows = Math.ceil(1.92 * newScale) + 3;
+    /* the grid is sized to the bouquet itself, tilt included: the
+       lavender tips reach ~1.06 scale-rows above the camera centre
+       and the cut stem ends ~0.78 below it, so the box ends about
+       two rows under the stems — no tall empty space */
+    var newRows = Math.ceil(1.84 * newScale) + 4;
     cols = newCols; rows = newRows; scale = newScale;
     fontPx = cellW * 1.62;
     cssW = w; cssH = Math.round(rows * cellH);
@@ -972,25 +991,36 @@
   }, {passive:true});
 
   /* ================= run: the scene starts on its own at load, so the
-       bouquet is painted even before the tap — and a timer watchdog
-       keeps frames flowing whenever requestAnimationFrame stalls
-       (occluded or background browser, battery saver, screenshot
-       tools), so the canvas never sits blank waiting for a frame that
-       never comes. The tap replays the bloom from the top and only
-       then starts the typewriter. ================= */
-  var startAt = null, lastNow = 0, ang = 0, spinOn = true, started = false, opened = false;
-  var lastHint = null, lastFrameAt = 0;
+       bouquet is painted even before the tap. EVERYTHING is computed
+       from wall-clock time (performance.now): the spin angle is the
+       spin speed times the real seconds spent spinning, the bloom,
+       hearts, petals and fireflies are functions of the scene clock.
+       The loop is driven by requestAnimationFrame AND by a plain
+       setInterval timer, and it never pauses for a hidden/occluded
+       document — so frames keep flowing, with the angle correct for
+       "now", even when animation frames stall (background tabs,
+       battery saver, screenshot-style browsers). The tap replays
+       the bloom from the top and starts the typewriter. ======== */
+  var startAt = null, spinOn = true, started = false, opened = false;
+  var lastHint = null, lastFrameAt = 0, lastStepAt = 0;
+  var spinAccum = 0, spinStamp = 0;
+  function currentAng(now){
+    var secs = spinAccum + (spinOn ? (now - spinStamp) / 1000 : 0);
+    return SPIN_SPEED * secs;
+  }
+  function toggleSpin(){
+    var now = performance.now();
+    if(spinOn) spinAccum += (now - spinStamp) / 1000;
+    spinOn = !spinOn;
+    spinStamp = now;
+  }
   function step(now){
+    if(now - lastStepAt < 12) return; /* rAF + timer both call in; don't double-paint */
+    lastStepAt = now;
     lastFrameAt = now;
-    if(document.hidden){ lastNow = now; return; }
     if(!scene){ try{ fit(); }catch(e){} if(!scene) return; }
-    var dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
-    lastNow = now;
     var t = (now - startAt) / 1000;
-    if(spinOn) ang += SPIN_SPEED * dt;
-    updateParticles(dt);
-    try{ renderFrame(t, ang); }catch(e){}
-    if(opened){ try{ updateMessage(t); }catch(e){} }
+    try{ renderFrame(t, currentAng(now)); }catch(e){}
     if(hintEl){
       var hintA = clamp((11.0 - t) / 2.0, 0, 1);
       if(!spinOn) hintA = Math.max(hintA, 0.9);
@@ -1015,7 +1045,7 @@
     poster();
     started = true;
     startAt = performance.now();
-    lastNow = startAt;
+    spinStamp = startAt;
     requestAnimationFrame(frame);
   }
   window.__startScene = function(){
@@ -1023,8 +1053,9 @@
        typing now — the typewriter never runs before this moment */
     startLoop();
     if(reduceMotion){
-      if(scene){ for(var i=0;i<40;i++) updateParticles(0.05); try{ renderFrame(6.0, 0.8); }catch(e){} }
+      if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
       setQuote(MESSAGES[0]);
+      typeDone = true;
       if(hintEl) hintEl.style.opacity = '0';
       opened = true;
       return;
@@ -1033,25 +1064,68 @@
     opened = true;
     if(typedEl) typedEl.textContent = '';
     lastShown = '';
-    msgIdx = 0; msgT0 = 0.9; lastMsg = false; msgDone = false;
     startAt = performance.now();
-    lastNow = startAt;
-    ang = 0;
+    spinAccum = 0; spinStamp = startAt;
+    typeStart = startAt; typeDone = false;
+    tickType();
   };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
+  /* the wall-clock driver: paints a frame every ~90 ms no matter what
+     animation frames are doing, so the spin, hearts, petals and
+     fireflies visibly move in any browser */
   setInterval(function(){
     if(!started || reduceMotion) return;
-    var now = performance.now();
-    if(now - lastFrameAt > 300) step(now);
-  }, 120);
-  canvas.addEventListener('pointerdown', function(){ spinOn = !spinOn; });
+    step(performance.now());
+  }, 90);
+  canvas.addEventListener('pointerdown', function(){ toggleSpin(); });
   canvas.addEventListener('keydown', function(e){
-    if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); spinOn = !spinOn; }
+    if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
   });
   if(document.fonts && document.fonts.ready){
     document.fonts.ready.then(function(){ if(reduceMotion && scene){ try{ renderFrame(6.0, 0.8); }catch(e){} } });
   }
+})();
+/* --- Entry love emojis: each emoji's position is computed from the
+       wall clock on a plain timer (the same float-up path the CSS
+       keyframes used: rise 114% of the screen height with a gentle
+       sway, fade in at the bottom, out at the top). No CSS animation
+       and no animation frames are involved, so the drift stays
+       clearly visible — several percent of the screen per second —
+       even in browsers where animations stall. --- */
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce) return;
+  var entry = document.getElementById('entryScreen');
+  if(!entry) return;
+  var spans = entry.querySelectorAll('.entry-emojis span');
+  var items = [];
+  for(var i=0;i<spans.length;i++){
+    var el = spans[i];
+    var fd = parseFloat(el.style.getPropertyValue('--fd')) || 12;
+    var fdel = parseFloat(el.style.getPropertyValue('--fdel')) || 0;
+    var fx = parseFloat(el.style.getPropertyValue('--fx')) || 12;
+    items.push({el: el, dur: fd * 0.55, delay: fdel, fx: fx});
+  }
+  function lerp(a, b, u){ return a + (b - a) * u; }
+  function tick(){
+    if(!document.body.contains(entry)) return;
+    var t = performance.now() / 1000;
+    var H = window.innerHeight || 800;
+    for(var i=0;i<items.length;i++){
+      var it = items[i];
+      var p = ((t - it.delay) % it.dur) / it.dur;
+      if(p < 0) p += 1;
+      var x, rot, sc, u;
+      if(p < 0.5){ u = p / 0.5; x = lerp(0, -0.8 * it.fx, u); rot = lerp(-8, 5, u); sc = lerp(0.95, 1.02, u); }
+      else { u = (p - 0.5) / 0.5; x = lerp(-0.8 * it.fx, it.fx, u); rot = lerp(5, 14, u); sc = lerp(1.02, 1.1, u); }
+      var op = p < 0.07 ? p / 0.07 : (p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1);
+      it.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + (-1.14 * H * p).toFixed(1) + 'px,0) rotate(' + rot.toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')';
+      it.el.style.opacity = op.toFixed(2);
+    }
+  }
+  tick();
+  setInterval(tick, 80);
 })();
 /* --- Stars at three depths, drawn with delta timing so they drift at
        the same real-world speed at 60 Hz and 120 Hz. Work per frame is
