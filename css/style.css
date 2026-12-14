@@ -88,12 +88,8 @@
        stall (background tabs, battery saver, screenshot browsers),
        and it stays smooth up to 120 fps where frames do flow. ============ */
   .bouquet-stage{position:relative;z-index:2;width:100%;max-width:780px;margin:clamp(22px,4.5vh,40px) auto 0;
-    border-radius:24px;padding:clamp(14px,3vh,26px) clamp(6px,1.5vw,16px) clamp(10px,2vh,18px);
-    background:
-      radial-gradient(560px 460px at 50% 40%, rgba(88,28,135,.26), transparent 70%),
-      linear-gradient(165deg,#0a0618 0%,#05030f 60%,#030208 100%);
-    border:1px solid rgba(255,255,255,.07);
-    box-shadow:0 40px 90px rgba(2,6,23,.8),0 22px 50px rgba(88,28,135,.30),inset 0 1px 0 rgba(255,255,255,.06);
+    padding:clamp(14px,3vh,26px) clamp(6px,1.5vw,16px) clamp(10px,2vh,18px);
+    background:transparent;border:none;box-shadow:none;border-radius:0;
     overflow:hidden}
   #bouquetCanvas{display:block;width:100%;cursor:pointer;border-radius:8px}
   .spin-hint{margin:8px 0 0;text-align:center;font-family:var(--font-mono);font-size:11.5px;font-weight:500;
