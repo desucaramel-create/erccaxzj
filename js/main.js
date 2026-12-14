@@ -264,8 +264,13 @@
         }
         return;
       }
+      /* the stagger is kept tight on purpose: the whole dome is
+         fully bloomed in about a second and a half, so the bouquet
+         never sits half-formed — on a phone the old wide stagger
+         left the top flowers missing for seconds, and the dome
+         read as a lopsided blob with the lavender poking above it */
       flowers.push(new Flower(kind, pos, axis, pal, R, rnd.uniform(0, 6.28),
-                              0.45 + rank * 0.085 + rnd.uniform(0, 0.12)));
+                              0.12 + rank * 0.028 + rnd.uniform(0, 0.05)));
     });
 
     /* eucalyptus sprays with little leaves */
@@ -329,13 +334,16 @@
       }
     }
 
-    /* lavender sprigs */
+    /* lavender sprigs — kept tucked into the dome: the tips end at
+       or below the dome's own silhouette, so no thin dotted sprig
+       streaks float above the flowers the way they did when the
+       sprigs reached past the top of the dome */
     for(i=0;i<7;i++){
       var azL = i / 7 * twoPi + rnd.uniform(-0.3, 0.3);
-      var el = (48 + rnd.uniform(0, 32)) * Math.PI / 180;
+      var el = (42 + rnd.uniform(0, 26)) * Math.PI / 180;
       var dL = [Math.cos(el) * Math.cos(azL), Math.sin(el), Math.cos(el) * Math.sin(azL)];
       var bL = basis(dL), bu = bL[0], bv = bL[1];
-      var rEnd = rnd.uniform(0.95, 1.07);
+      var rEnd = rnd.uniform(0.82, 0.92);
       var nStem = n1(14);
       for(j=0;j<nStem;j++){
         var qL = vadd(CEN, dL, 0.45 + (rEnd * 0.78 - 0.45) * j / (nStem - 1));
@@ -830,7 +838,7 @@
   var LOVE_WORD = 'loveu';
   function drawLoveWord(){
     var cen = project(0, 0.50, 0);
-    var wordRows = clamp(Math.round(rows * 0.15), 7, 16);
+    var wordRows = clamp(Math.round(rows * 0.19), 9, 18);
     /* glyph pixels are kept roughly square on screen (a cell is
        about twice as tall as it is wide), and the word never grows
        wider than the flower head itself */
@@ -855,7 +863,20 @@
         var letter = LOVE_WORD.charAt(li);
         if(LOVE_GLYPHS[letter][grow].charAt(gc) !== '#') continue;
         var idx = row * cols + col;
-        if(chars[idx] === 32) continue; /* empty air: not part of the bouquet */
+        if(chars[idx] === 32){
+          /* a pinhole in the flowers: borrow the colour of the
+             bouquet cell right beside it, so the letter stays one
+             unbroken shape — still wearing flower colours only,
+             never a colour of its own. True empty air (no bouquet
+             cell beside it) is skipped, as before. */
+          var nb = -1;
+          if(col > 0 && chars[idx - 1] !== 32) nb = idx - 1;
+          else if(col < cols - 1 && chars[idx + 1] !== 32) nb = idx + 1;
+          else if(row > 0 && chars[idx - cols] !== 32) nb = idx - cols;
+          else if(row < rows - 1 && chars[idx + cols] !== 32) nb = idx + cols;
+          if(nb < 0) continue; /* empty air: not part of the bouquet */
+          colors[idx] = colors[nb];
+        }
         chars[idx] = letter.charCodeAt(0); /* colour untouched on purpose */
       }
     }
@@ -894,7 +915,7 @@
     drawCore();
     for(i=0;i<scene.flowers.length;i++){
       var fl = scene.flowers[i];
-      var g = easeOutBack((t - fl.delay) / 1.1);
+      var g = easeOutBack((t - fl.delay) / 0.65);
       if(g > 0.02) rasterFlower(fl, g, t);
     }
     drawPoints(scene.pts);
@@ -934,7 +955,7 @@
       plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
     }
 
-    var show = clamp((t - 2.5) / 2.0, 0, 1);
+    var show = clamp((t - 1.0) / 1.2, 0, 1);
     if(show > 0){
       for(i=0;i<scene.babies.length;i++){
         if(i / scene.babies.length > show) break;
@@ -1086,7 +1107,7 @@
      stuttering along at full cost */
   var perfLevel = 0;
   var PERF_DPR = [2, 1.5, 1.5, 1.25];
-  var PERF_K = [1, 1, 0.7, 0.55];
+  var PERF_K = [1, 1, 0.82, 0.72];
   function fit(){
     var w = canvas.clientWidth || (stage.clientWidth - 12);
     if(!w || w < 40) return;
