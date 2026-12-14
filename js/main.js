@@ -984,11 +984,23 @@
   }
   setInterval(tickType, 50);
 
-  /* ================= sizing ================= */
+  /* ================= sizing =================
+     Detail levels (set from the control bar): HD is the original
+     grid; 4K and 8K use smaller character cells — more columns and
+     rows — and rebuild the scene with a higher point density, so
+     the bouquet reads denser and sharper. Cell counts stay modest
+     on a phone because the grid follows the canvas width. */
+  var DETAIL_LEVELS = [
+    { div: 8.8, maxCols: 96,  kBoost: 1.0  },
+    { div: 6.4, maxCols: 132, kBoost: 1.35 },
+    { div: 4.9, maxCols: 176, kBoost: 1.7  }
+  ];
+  var detailLevel = 0;
   function fit(){
     var w = canvas.clientWidth || (stage.clientWidth - 12);
     if(!w || w < 40) return;
-    var newCols = clamp(Math.round(w / 8.8), 48, 96);
+    var dp = DETAIL_LEVELS[detailLevel];
+    var newCols = clamp(Math.round(w / dp.div), 48, dp.maxCols);
     cellW = w / newCols;
     cellH = cellW * 1.98;
     var newScale = Math.max(1, (newCols - 2) / 3.5);
@@ -1008,7 +1020,7 @@
     chars = new Uint16Array(cols * rows);
     colors = new Uint16Array(cols * rows);
     zbuf = new Float32Array(cols * rows);
-    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * 4) / 4;
+    var K = Math.round(clamp(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost, 0.6, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
   }
   /* never let an early sizing hiccup kill the whole engine: if this
@@ -1100,6 +1112,27 @@
     spinAccum = 0; spinStamp = startAt;
     typeStart = startAt; typeDone = false;
     tickType();
+  };
+  /* control-bar hooks: detail re-fits the grid at the new density
+     (rebuilding the scene only when the density factor changes);
+     replay restarts the bloom and the typewriter from empty,
+     whether or not the page was already opened */
+  window.__setDetail = function(level){
+    detailLevel = clamp(level | 0, 0, DETAIL_LEVELS.length - 1);
+    try{ fit(); }catch(e){}
+    if(started && !reduceMotion) step(performance.now());
+  };
+  window.__replayScene = function(){
+    var now = performance.now();
+    if(!started) startLoop();
+    startAt = now;
+    spinAccum = 0; spinStamp = now;
+    if(!spinOn) spinOn = true;
+    if(typedEl) typedEl.textContent = '';
+    lastShown = '';
+    typeStart = now; typeDone = false;
+    tickType();
+    if(started && !reduceMotion) step(now);
   };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
@@ -1432,4 +1465,140 @@
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal('lightbox'); }
   });
   document.getElementById('letterBtn').addEventListener('click', function(){ openModal('letterModal'); });
+})();
+/* --- Control bar: detail / snow / replay / fullscreen ---
+       detail cycles HD -> 4K -> 8K (denser character grid via the
+       bouquet renderer's __setDetail); snow is a white-flake overlay
+       on its own fixed canvas, off by default; replay restarts the
+       bloom and the typing through __replayScene; fullscreen toggles
+       the page and its label follows the real fullscreen state. --- */
+(function(){
+  var detailBtn = document.getElementById('detailBtn');
+  var snowBtn = document.getElementById('snowBtn');
+  var replayBtn = document.getElementById('replayBtn');
+  var fsBtn = document.getElementById('fsBtn');
+
+  /* detail */
+  var DETAIL_NAMES = ['HD', '4K', '8K'];
+  var detailIdx = 0;
+  if(detailBtn){
+    detailBtn.addEventListener('click', function(){
+      detailIdx = (detailIdx + 1) % DETAIL_NAMES.length;
+      detailBtn.textContent = 'detail: ' + DETAIL_NAMES[detailIdx];
+      if(window.__setDetail) window.__setDetail(detailIdx);
+    });
+  }
+
+  /* replay */
+  if(replayBtn){
+    replayBtn.addEventListener('click', function(){
+      if(window.__replayScene) window.__replayScene();
+    });
+  }
+
+  /* fullscreen: label and gold state track fullscreenchange, so
+     leaving with Esc or the system gesture updates the button too */
+  function fsElement(){
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  function syncFs(){
+    if(!fsBtn) return;
+    var on = !!fsElement();
+    fsBtn.textContent = on ? 'fullscreen: on' : 'fullscreen: off';
+    fsBtn.classList.toggle('is-on', on);
+    fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  if(fsBtn){
+    fsBtn.addEventListener('click', function(){
+      try{
+        if(fsElement()){
+          var xp = document.exitFullscreen ? document.exitFullscreen() : null;
+          if(xp && xp.catch) xp.catch(function(){});
+        } else {
+          var el = document.documentElement;
+          var rp = el.requestFullscreen ? el.requestFullscreen()
+                 : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+          if(rp && rp.catch) rp.catch(function(){});
+        }
+      }catch(e){}
+      setTimeout(syncFs, 60);
+    });
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    syncFs();
+  }
+
+  /* snow: soft white flakes falling over the whole page, drawn on a
+     fixed canvas from wall-clock time (rAF plus a timer fallback,
+     like the rest of the page, so it keeps falling even when frames
+     are throttled). Off by default; nothing is drawn while off. */
+  var snowCanvas = document.getElementById('snowCanvas');
+  var snowOn = false;
+  if(snowCanvas && snowBtn){
+    var sctx = snowCanvas.getContext('2d');
+    var SW = 0, SH = 0, flakes = [];
+    function snowSize(){
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      SW = window.innerWidth; SH = window.innerHeight;
+      snowCanvas.width = Math.round(SW * dpr);
+      snowCanvas.height = Math.round(SH * dpr);
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var n = SW < 768 ? 70 : 120;
+      flakes = [];
+      for(var i=0;i<n;i++){
+        flakes.push({
+          x: Math.random(), y: Math.random(),
+          r: 1 + Math.random() * 2.3,
+          sp: 0.018 + Math.random() * 0.035,
+          ph: Math.random() * 6.28,
+          sw: 0.008 + Math.random() * 0.02,
+          a: 0.35 + Math.random() * 0.55
+        });
+      }
+    }
+    snowSize();
+    var snowResizeQueued = false;
+    window.addEventListener('resize', function(){
+      if(snowResizeQueued) return; snowResizeQueued = true;
+      requestAnimationFrame(function(){ snowResizeQueued = false; snowSize(); });
+    }, {passive:true});
+    var snowLast = 0;
+    function drawSnow(now){
+      if(now - snowLast < 16) return;
+      snowLast = now;
+      var t = now / 1000;
+      sctx.clearRect(0, 0, SW, SH);
+      sctx.fillStyle = '#ffffff';
+      for(var i=0;i<flakes.length;i++){
+        var f = flakes[i];
+        var y = ((f.y + t * f.sp) % 1) * (SH + 12) - 6;
+        var x = ((f.x + Math.sin(t * 0.9 + f.ph) * f.sw) % 1) * SW;
+        if(x < -6) x += SW + 6;
+        sctx.globalAlpha = f.a * (0.75 + 0.25 * Math.sin(t * 2 + f.ph));
+        sctx.beginPath();
+        sctx.arc(x, y, f.r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      sctx.globalAlpha = 1;
+    }
+    function snowFrame(now){
+      if(!snowOn) return;
+      requestAnimationFrame(snowFrame);
+      drawSnow(now);
+    }
+    setInterval(function(){ if(snowOn) drawSnow(performance.now()); }, 50);
+    snowBtn.addEventListener('click', function(){
+      snowOn = !snowOn;
+      snowBtn.textContent = snowOn ? 'snow: on' : 'snow: off';
+      snowBtn.classList.toggle('is-on', snowOn);
+      snowBtn.setAttribute('aria-pressed', snowOn ? 'true' : 'false');
+      snowCanvas.classList.toggle('on', snowOn);
+      if(snowOn){
+        snowSize();
+        requestAnimationFrame(snowFrame);
+      } else {
+        sctx.clearRect(0, 0, SW, SH);
+      }
+    });
+  }
 })();
