@@ -63,63 +63,71 @@
   .edge-heart{position:absolute;pointer-events:none;opacity:.75;z-index:1}
   .edge-heart svg{display:block}
 
-  /* ============ 3D SCENE: a monitor filmed at a slight tilt ============
-     The viewport clips the scene (no page sideways scroll). Inside it, a
-     camera layer pans slowly from the code panel to the bouquet, a tilt
-     layer holds the whole monitor at a filmed-at-an-angle perspective,
-     and the bouquet itself stays still in shape — only shimmering. */
-  .scene-viewport{position:relative;z-index:2;width:100%;max-width:1040px;margin-top:clamp(22px,4.5vh,40px);
-    overflow:hidden;border-radius:20px;perspective:1300px;perspective-origin:50% 42%}
-  .scene-camera{will-change:transform;width:max-content;max-width:none;perspective:1300px;perspective-origin:50% 42%}
-  .scene-tilt{transform-style:preserve-3d;will-change:transform}
-  .monitor{display:flex;align-items:stretch;gap:14px;padding:16px;border-radius:18px;
-    background:linear-gradient(155deg,#070a16 0%,#05070f 58%,#04050c 100%);
-    border:1px solid rgba(148,197,255,.14);
-    box-shadow:0 34px 80px rgba(2,6,23,.75),0 18px 44px rgba(88,28,135,.28),inset 0 1px 0 rgba(255,255,255,.06)}
-  /* inline code-editor panel, left side of the monitor (like the video) */
-  .code-panel{flex:none;width:338px;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;
-    background:linear-gradient(160deg,#0a1f33 0%,#0b2a3c 58%,#08222e 100%);
-    border:1px solid rgba(94,234,212,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-  .code-panel .code-head{flex:none}
-  .code-mini{margin:0;padding:14px 14px 16px;font-family:var(--font-mono);font-size:10.6px;line-height:1.68;color:#dbeafe;white-space:pre;overflow:hidden}
-
-  /* the ASCII bouquet, right side of the monitor */
-  .bouquet-side{position:relative;flex:none;display:flex;align-items:center;justify-content:center;padding:14px 20px;border-radius:12px;
-    background:radial-gradient(420px 340px at 50% 42%, rgba(88,28,135,.20), transparent 68%),#030208;
-    border:1px solid rgba(255,255,255,.06);overflow:hidden;transform-style:preserve-3d}
-  .bouquet-glow{position:absolute;inset:8% 6%;border-radius:50%;pointer-events:none;
-    background:radial-gradient(closest-side, rgba(236,72,153,.20), rgba(124,58,237,.12) 55%, transparent 74%);
-    filter:blur(14px);animation:glowPulse 6.5s ease-in-out infinite}
-  @keyframes glowPulse{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:.95;transform:scale(1.05)}}
-  .bouquet-side::after{content:"";position:absolute;top:-12%;bottom:-12%;left:-28%;width:36%;pointer-events:none;
-    background:linear-gradient(100deg,transparent,rgba(255,255,255,.055),transparent);transform:skewX(-14deg);
+  /* ============ 3D SCENE: the bouquet alone, center stage ============
+     No panels, no chrome — just the bouquet, big, inside a perspective
+     stage. Every animation in this scene moves transform or opacity
+     only, so the compositor can run it at the display's full refresh
+     rate (up to 120 fps on phones that support it) with no layout or
+     paint work per frame. */
+  .scene-viewport{position:relative;z-index:2;width:100%;max-width:780px;margin:clamp(22px,4.5vh,40px) auto 0;
+    overflow:hidden;border-radius:24px;perspective:1100px;perspective-origin:50% 42%;
+    contain:layout style}
+  .scene-tilt{transform-style:preserve-3d;will-change:transform;transform:translateZ(0)}
+  /* the bouquet card: one dark stage holding only the flower */
+  .bouquet-side{position:relative;display:flex;align-items:center;justify-content:center;
+    padding:clamp(22px,4.5vh,38px) clamp(8px,2.5vw,24px);border-radius:24px;min-height:min(72svh,640px);
+    background:
+      radial-gradient(560px 460px at 50% 40%, rgba(88,28,135,.26), transparent 70%),
+      linear-gradient(165deg,#0a0618 0%,#05030f 60%,#030208 100%);
+    border:1px solid rgba(255,255,255,.07);
+    box-shadow:0 40px 90px rgba(2,6,23,.8),0 22px 50px rgba(88,28,135,.30),inset 0 1px 0 rgba(255,255,255,.06);
+    overflow:hidden;transform-style:preserve-3d}
+  /* soft floor shadow under the bouquet, scales with the sway (transform only) */
+  .bouquet-shadow{position:absolute;left:50%;bottom:7%;width:62%;height:44px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(closest-side, rgba(0,0,0,.62), transparent 72%);
+    transform:translateX(-50%);will-change:transform,opacity;animation:shadowBreathe 7s ease-in-out infinite}
+  @keyframes shadowBreathe{0%,100%{opacity:.75;transform:translateX(-50%) scaleX(.94)}50%{opacity:1;transform:translateX(-50%) scaleX(1.05)}}
+  .bouquet-glow{position:absolute;inset:6% 4%;border-radius:50%;pointer-events:none;
+    background:radial-gradient(closest-side, rgba(236,72,153,.24), rgba(124,58,237,.14) 55%, transparent 74%);
+    filter:blur(14px);animation:glowPulse 6.5s ease-in-out infinite;will-change:transform,opacity}
+  @keyframes glowPulse{0%,100%{opacity:.55;transform:scale(.96) translateZ(0)}50%{opacity:.95;transform:scale(1.06) translateZ(0)}}
+  /* sheen sweep: transform only (never left/top — those force layout) */
+  .bouquet-side::after{content:"";position:absolute;top:-12%;bottom:-12%;left:0;width:36%;pointer-events:none;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.055),transparent);
+    transform:translate3d(-130%,0,0) skewX(-14deg);will-change:transform;
     animation:sheenSweep 8s ease-in-out infinite}
-  @keyframes sheenSweep{0%,55%{left:-30%}92%,100%{left:112%}}
+  @keyframes sheenSweep{0%,55%{transform:translate3d(-130%,0,0) skewX(-14deg)}92%,100%{transform:translate3d(420%,0,0) skewX(-14deg)}}
   #bouquet,.bouquet-ghost{
     margin:0;font-family:var(--font-mono);font-weight:700;
-    font-size:clamp(6.5px,2.05vw,13.5px);line-height:1.32;letter-spacing:.14em;
+    font-size:clamp(7.2px,2.15vw,18.5px);line-height:1.34;letter-spacing:.13em;
     text-align:center;white-space:pre;user-select:none;
   }
-  #bouquet{
-    position:relative;z-index:2;display:block;visibility:visible;opacity:1;min-height:280px;max-width:100%;
-    transform-style:preserve-3d;
-    filter:drop-shadow(0 10px 22px rgba(0,0,0,.55)) drop-shadow(0 0 26px rgba(236,72,153,.14));
+  @media (max-width:480px){
+    #bouquet,.bouquet-ghost{letter-spacing:.09em}
+    .bouquet-side{min-height:0}
   }
-  /* soft 3D extrusion ghosts: two dark offset copies behind the real chars */
+  #bouquet{
+    position:relative;z-index:2;display:block;visibility:visible;opacity:1;max-width:100%;
+    transform-style:preserve-3d;will-change:transform;
+    filter:drop-shadow(0 14px 26px rgba(0,0,0,.55));
+  }
+  /* soft 3D extrusion ghosts: dark offset copies behind the real chars,
+     pushed back in Z so the bouquet reads as a raised, layered object */
   .bouquet-ghost{position:absolute;z-index:1;top:50%;left:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease .15s}
-  .bouquet-ghost.g1{color:#241040;transform:translate(-50%,-50%) translate(5px,5px);filter:blur(1.2px)}
-  .bouquet-ghost.g2{color:#0c0619;transform:translate(-50%,-50%) translate(11px,10px);filter:blur(3px)}
-  .bouquet-side.is-built .bouquet-ghost.g1{opacity:.55}
-  .bouquet-side.is-built .bouquet-ghost.g2{opacity:.5}
-  /* rows print in live, top to bottom */
-  #bouquet .b-row{display:block;opacity:0;transform:translateY(5px);transform-style:preserve-3d}
-  #bouquet .b-row.on{opacity:1;transform:translateY(0);transition:opacity .38s ease,transform .38s ease}
-  /* layered characters: each char sits at its own depth (--z), center pops most,
-     with a stacked extrusion shadow so it reads as raised, not flat */
+  .bouquet-ghost.g1{color:#2a1250;transform:translate(-50%,-50%) translate3d(6px,6px,-18px);filter:blur(1px)}
+  .bouquet-ghost.g2{color:#0c0619;transform:translate(-50%,-50%) translate3d(13px,12px,-36px);filter:blur(3px)}
+  .bouquet-side.is-built .bouquet-ghost.g1{opacity:.6}
+  .bouquet-side.is-built .bouquet-ghost.g2{opacity:.55}
+  /* rows print in live, top to bottom — opacity + transform only */
+  #bouquet .b-row{display:block;opacity:0;transform:translate3d(0,6px,0);transform-style:preserve-3d;will-change:opacity,transform}
+  #bouquet .b-row.on{opacity:1;transform:translate3d(0,0,0);transition:opacity .38s ease,transform .38s ease}
+  /* layered characters: each char sits at its own depth (--z), center pops
+     most, with a stacked extrusion shadow so it reads as raised, not flat.
+     Twinkle animates opacity only, so it stays on the compositor. */
   #bouquet .ch{display:inline-block;transform:translateZ(var(--z,0px));
-    text-shadow:1px 1px 0 rgba(0,0,0,.42),2px 2px 1px rgba(0,0,0,.22),0 0 6px currentColor,0 0 15px currentColor;
+    text-shadow:1px 1px 0 rgba(0,0,0,.42),2px 2px 1px rgba(0,0,0,.22),0 0 6px currentColor,0 0 14px currentColor;
     animation:twinkle var(--td,3s) ease-in-out infinite;animation-delay:var(--tdel,0s);will-change:opacity}
-  @keyframes twinkle{0%,100%{opacity:.6}50%{opacity:1}}
+  @keyframes twinkle{0%,100%{opacity:.62}50%{opacity:1}}
   #bouquet .stem-ch{color:#22c55e;text-shadow:1px 1px 0 rgba(0,0,0,.4),0 0 7px rgba(34,197,94,.85),0 0 15px rgba(34,197,94,.5)}
   /* sparkles floating at different depths over the scene */
   .scene-sparkle{position:absolute;z-index:4;pointer-events:none;line-height:1;opacity:.8;
@@ -157,7 +165,7 @@
   .tap-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
   .small-tap{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#e9e4ff;
     font-family:var(--font-mono);font-size:12.5px;font-weight:700;padding:11px 18px;border-radius:999px;
-    transition:background .15s ease, transform .15s ease;white-space:nowrap}
+    transition:transform .15s ease, opacity .15s ease;white-space:nowrap;will-change:transform}
   .small-tap:hover{background:rgba(255,255,255,.11);transform:translateY(-1px)}
   .small-tap:active{transform:scale(.97)}
 
@@ -182,26 +190,8 @@
   .letter-modal-card p{line-height:1.78;font-size:16px;font-weight:500;margin:0 0 13px;color:#4a3a35;hanging-punctuation:first}
   .letter-modal-card .sign{font-family:var(--font-hand);font-weight:700;font-size:27px;color:#b45a7d;text-align:right;margin-top:8px}
 
-  /* code editor panel */
-  .code-card{position:relative;width:min(600px,94vw);max-height:min(82svh,760px);overflow:hidden;border-radius:14px;
-    background:linear-gradient(160deg,#0a1f33 0%,#0b2a3c 58%,#08222e 100%);
-    border:1px solid rgba(94,234,212,.28);box-shadow:0 30px 70px rgba(0,0,0,.7);display:flex;flex-direction:column}
-  .code-head{display:flex;align-items:center;gap:8px;padding:12px 16px;background:rgba(0,0,0,.28);border-bottom:1px solid rgba(94,234,212,.16);flex:none}
-  .code-dot{width:12px;height:12px;border-radius:50%;flex:none}
-  .code-tab{margin-left:10px;font-family:var(--font-mono);font-size:12.5px;font-weight:700;color:#a5f3fc;background:rgba(94,234,212,.10);
-    border:1px solid rgba(94,234,212,.22);border-bottom:0;border-radius:8px 8px 0 0;padding:6px 14px;align-self:flex-end;margin-bottom:-13px}
-  .code-body{overflow:auto;padding:18px 18px 20px}
-  .code-body pre{margin:0;font-family:var(--font-mono);font-size:12.8px;line-height:1.75;color:#dbeafe;white-space:pre}
-  .tok-kw{color:#c792ea;font-weight:700}
-  .tok-str{color:#c3e88d}
-  .tok-num{color:#f78c6c}
-  .tok-fn{color:#82aaff}
-  .tok-com{color:#5f7a97;font-style:italic}
-  .tok-pink{color:#ff7eb6}
-  .tok-teal{color:#5eead4}
-
   @media (prefers-reduced-motion: reduce){
-    #bouquet .ch,.entry-tap,.playing-label .pulse,.entry-emojis span,.bouquet-glow,.bouquet-side::after,.scene-sparkle{animation:none !important}
+    #bouquet .ch,.entry-tap,.playing-label .pulse,.entry-emojis span,.bouquet-glow,.bouquet-side::after,.scene-sparkle,.bouquet-shadow{animation:none !important}
     .entry-emojis span{opacity:.95 !important;bottom:auto}
     .entry-emojis span:nth-child(3n+1){top:12%}
     .entry-emojis span:nth-child(3n+2){top:44%}
