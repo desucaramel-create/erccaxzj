@@ -29,6 +29,22 @@
 
 <!-- ================= ENTRY ================= -->
 <div class="entry" id="entryScreen" role="button" tabindex="0" aria-label="Tap anywhere to open">
+  <div class="entry-emojis" aria-hidden="true">
+    <span style="left:6%;font-size:26px;--fd:13s;--fdel:-2s;--fx:14px">💕</span>
+    <span style="left:14%;font-size:18px;--fd:11s;--fdel:-7s;--fx:-10px">💖</span>
+    <span style="left:23%;font-size:30px;--fd:15s;--fdel:-5s;--fx:18px">🥰</span>
+    <span style="left:33%;font-size:16px;--fd:10s;--fdel:-3s;--fx:-14px">💗</span>
+    <span style="left:42%;font-size:24px;--fd:14s;--fdel:-9s;--fx:10px">😍</span>
+    <span style="left:51%;font-size:17px;--fd:11.5s;--fdel:-1s;--fx:-8px">💓</span>
+    <span style="left:60%;font-size:28px;--fd:13.5s;--fdel:-6s;--fx:16px">💕</span>
+    <span style="left:69%;font-size:15px;--fd:10.5s;--fdel:-8s;--fx:-12px">💖</span>
+    <span style="left:77%;font-size:25px;--fd:14.5s;--fdel:-4s;--fx:12px">🥰</span>
+    <span style="left:85%;font-size:19px;--fd:12s;--fdel:-10s;--fx:-16px">💗</span>
+    <span style="left:92%;font-size:27px;--fd:15.5s;--fdel:-2.5s;--fx:8px">😍</span>
+    <span style="left:47%;font-size:14px;--fd:9.5s;--fdel:-6.5s;--fx:6px">💓</span>
+    <span style="left:18%;font-size:21px;--fd:12.8s;--fdel:-11s;--fx:-6px">💕</span>
+    <span style="left:88%;font-size:14px;--fd:9.8s;--fdel:-5.5s;--fx:10px">💓</span>
+  </div>
   <p class="entry-title">who knew being bored could have such a romantic output?</p>
   <p class="entry-tap">tap anywhere</p>
 </div>
@@ -47,9 +63,68 @@
   <!-- ================= HEADLINE ================= -->
   <h1 class="headline">who knew being bored could have such a romantic output?</h1>
 
-  <!-- ================= ASCII BOUQUET ================= -->
-  <div class="bouquet-wrap">
-    <pre id="bouquet" role="img" aria-label="A bouquet of flowers drawn from tiny colorful characters"></pre>
+  <!-- ================= 3D SCENE: code on the left, ASCII bouquet on the right,
+       filmed at a slight tilt, camera panning slowly across ================= -->
+  <div class="scene-viewport" id="sceneViewport">
+    <span class="scene-sparkle" data-depth="0.3" style="left:6%;top:12%;font-size:11px;color:#ffffff;--sd:3.8s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="0.9" style="left:16%;top:68%;font-size:17px;color:#f9a8c9;--sd:2.9s;--sdel:-1s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="0.55" style="left:44%;top:7%;font-size:13px;color:#ffffff;--sd:4.4s;--sdel:-2s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="1" style="left:63%;top:82%;font-size:19px;color:#f472b6;--sd:3.1s;--sdel:-.6s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="0.4" style="left:82%;top:16%;font-size:12px;color:#c4b0f5;--sd:3.6s;--sdel:-1.7s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="0.75" style="left:93%;top:58%;font-size:15px;color:#ffffff;--sd:4s;--sdel:-2.6s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="0.25" style="left:30%;top:88%;font-size:10px;color:#f9a8c9;--sd:4.8s;--sdel:-.9s" aria-hidden="true">✦</span>
+    <span class="scene-sparkle" data-depth="0.65" style="left:52%;top:38%;font-size:12px;color:#ffffff;--sd:3.3s;--sdel:-2.2s" aria-hidden="true">✦</span>
+    <div class="scene-camera" id="sceneCamera">
+      <div class="scene-tilt" id="sceneTilt">
+        <div class="monitor" id="monitorEl">
+          <div class="code-panel" id="codePanel">
+            <div class="code-head" aria-hidden="true">
+              <span class="code-dot" style="background:#ff5f57"></span>
+              <span class="code-dot" style="background:#febc2e"></span>
+              <span class="code-dot" style="background:#28c840"></span>
+              <span class="code-tab">bouquet.py</span>
+            </div>
+<pre class="code-mini"><span class="tok-kw">import</span> random
+<span class="tok-kw">import</span> time
+
+<span class="tok-teal">CHARS</span> = <span class="tok-str">"*@#%+="</span>
+
+<span class="tok-teal">PALETTE</span> = {
+  <span class="tok-str">"top"</span>:    [<span class="tok-str">"#a78bfa"</span>, <span class="tok-str">"#4ade80"</span>],
+  <span class="tok-str">"middle"</span>: [<span class="tok-str">"#fbbf24"</span>, <span class="tok-str">"#f97316"</span>],
+  <span class="tok-str">"bottom"</span>: [<span class="tok-str">"#ec4899"</span>, <span class="tok-str">"#e879f9"</span>],
+}
+
+<span class="tok-kw">def</span> <span class="tok-fn">pick_color</span>(row, rows):
+    <span class="tok-kw">if</span> row &lt; rows * <span class="tok-num">0.3</span>:
+        zone = <span class="tok-str">"top"</span>
+    <span class="tok-kw">elif</span> row &lt; rows * <span class="tok-num">0.6</span>:
+        zone = <span class="tok-str">"middle"</span>
+    <span class="tok-kw">else</span>:
+        zone = <span class="tok-str">"bottom"</span>  <span class="tok-com"># pink</span>
+    <span class="tok-kw">return</span> random.<span class="tok-fn">choice</span>(
+        <span class="tok-teal">PALETTE</span>[zone])
+
+<span class="tok-kw">def</span> <span class="tok-fn">bouquet</span>(rows=<span class="tok-num">28</span>):
+    <span class="tok-kw">for</span> r, w <span class="tok-kw">in</span> <span class="tok-fn">enumerate</span>(widths):
+        line = <span class="tok-str">""</span>.<span class="tok-fn">join</span>(random.<span class="tok-fn">choice</span>(
+            <span class="tok-teal">CHARS</span>) <span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-fn">range</span>(w))
+        <span class="tok-fn">print</span>(centered(line))
+    <span class="tok-fn">print</span>(<span class="tok-str">" "</span> * <span class="tok-num">23</span> + <span class="tok-pink">"|"</span>)  <span class="tok-com"># stem</span>
+
+<span class="tok-kw">while</span> <span class="tok-kw">True</span>:
+    <span class="tok-fn">bouquet</span>()
+    time.<span class="tok-fn">sleep</span>(<span class="tok-num">0.08</span>)  <span class="tok-com"># shimmer</span></pre>
+          </div>
+          <div class="bouquet-side" id="bouquetSide">
+            <div class="bouquet-glow" aria-hidden="true"></div>
+            <pre class="bouquet-ghost g2" aria-hidden="true"></pre>
+            <pre class="bouquet-ghost g1" aria-hidden="true"></pre>
+            <pre id="bouquet" role="img" aria-label="A bouquet of flowers drawn from tiny colorful characters"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <p class="quote">If I had a single flower for every time I think about you, I could walk forever in my garden.</p>
@@ -151,6 +226,7 @@
     </div>
   </div>
 </div>
+
 
 
 
