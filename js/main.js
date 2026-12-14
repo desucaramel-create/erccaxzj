@@ -90,6 +90,8 @@
       return;
     }
     var i = 0;
+    /* ~165ms per row x 32 rows: the print visibly takes over 5 seconds,
+       one row appearing after another, like code printing live */
     buildTimer = setInterval(function(){
       if(i < rowEls.length){
         rowEls[i].classList.add('on');
@@ -98,10 +100,12 @@
         clearInterval(buildTimer); buildTimer = null;
         if(side) side.classList.add('is-built');
       }
-    }, 88);
+    }, 165);
   }
+  /* The build must NOT run behind the entry screen: rows stay hidden
+     (opacity 0) until the tap calls window.__startScene, which is the
+     only caller of __buildBouquet. */
   window.__buildBouquet = buildBouquet;
-  setTimeout(buildBouquet, 350);
 })();
 /* --- Stars at three depths: far dots barely move, near sparkles are
        bigger, drift faster, and shift more with the scene parallax --- */
@@ -183,8 +187,7 @@
     var codeW = codePanel.offsetWidth, bouqW = bouquetSide.offsetWidth;
     var monitorW = PAD*2 + codeW + GAP + bouqW;
     if(monitorW <= vw){
-      /* wide screen: the whole monitor fits — keep it centered and let
-         the pan be a gentle drift from code side to bouquet side */
+      /* wide screen: the whole monitor fits, so center it as the base */
       var center = (vw - monitorW) / 2;
       codeTx = center + 30;
       bouqTx = center - 16;
@@ -194,13 +197,25 @@
       codeTx = vw/2 - (PAD + codeW/2);
       bouqTx = vw/2 - (PAD + codeW + GAP + bouqW/2);
     }
+    /* Guarantee an obvious pan: whatever the screen size, the sweep
+       must cover at least 300px of real travel — the ends push the
+       monitor partly past the viewport edge (it clips, like a camera
+       moving across a desk), so the movement is impossible to miss. */
+    if(Math.abs(bouqTx - codeTx) < 300){
+      var midTx = (codeTx + bouqTx) / 2;
+      codeTx = midTx + 150;
+      bouqTx = midTx - 150;
+    }
   }
   computeTargets();
   window.addEventListener('resize', computeTargets);
   setTimeout(computeTargets, 900);
   setTimeout(computeTargets, 2600);
 
-  var sceneStart = performance.now();
+  /* The pan must NOT run behind the entry screen: until the tap calls
+     __startScene, sceneStart stays null and the camera holds frozen
+     on the code panel. The sweep starts at the tap. */
+  var sceneStart = null;
   window.__startScene = function(){
     sceneStart = performance.now();
     computeTargets();
@@ -223,7 +238,7 @@
   function smoothstep(p){ return p*p*(3-2*p); }
   function frame(now){
     var t = now / 1000;
-    var elapsed = (now - sceneStart) / 1000;
+    var elapsed = sceneStart === null ? 0 : (now - sceneStart) / 1000;
     curX += (targetX - curX) * 0.045;
     curY += (targetY - curY) * 0.045;
     window.__sceneParallax = {x:curX, y:curY};
