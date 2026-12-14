@@ -44,13 +44,15 @@
   .entry.is-open{opacity:0;visibility:hidden;pointer-events:none}
   .entry-title{position:relative;z-index:2;font-family:var(--font-sans);font-weight:800;font-size:clamp(26px,5.6vw,44px);line-height:1.18;letter-spacing:-.01em;color:#fff;max-width:640px;margin:0 0 26px}
   .entry-tap{position:relative;z-index:2;font-family:var(--font-mono);font-size:13px;font-weight:500;color:#8f87b3;letter-spacing:.14em;text-transform:lowercase;margin:0;animation:tapPulse 2s ease-in-out infinite}
-  /* floating love emojis on the entry screen only: soft, dreamy, looping upward */
+  /* floating love emojis on the entry screen only: soft, dreamy, looping
+     upward. Their positions are set by a wall-clock timer script (not a
+     CSS animation), so the drift keeps moving even in browsers where
+     animations and animation frames stall. */
   .entry{overflow:hidden}
   .entry-emojis{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
   .entry-emojis span{position:absolute;bottom:-64px;line-height:1;opacity:0;color:#ff5da2;
     filter:drop-shadow(0 6px 16px rgba(255,45,149,.55)) drop-shadow(0 0 22px rgba(255,93,162,.35));
-    animation:floatUp calc(var(--fd,12s) * .55) linear infinite;animation-delay:var(--fdel,0s);animation-fill-mode:both;will-change:transform,opacity}
-  @keyframes floatUp{0%{transform:translate3d(0,0,0) rotate(-8deg) scale(.95);opacity:0}7%{opacity:1}50%{transform:translate3d(calc(var(--fx,12px) * -.8),-57svh,0) rotate(5deg) scale(1.02);opacity:1}82%{opacity:1}100%{transform:translate3d(var(--fx,12px),-114svh,0) rotate(14deg) scale(1.1);opacity:0}}
+    will-change:transform,opacity}
   @keyframes tapPulse{0%,100%{opacity:.45}50%{opacity:1}}
 
   /* ============ MAIN SCENE ============ */
@@ -66,8 +68,12 @@
   /* ============ THE BOUQUET: bouqet.py v2 by Red Ivan Clay, ported to
        a canvas character renderer — the same 3D point scene, z-buffer,
        perspective and lighting as the program, drawn with terminal
-       characters. The renderer runs on requestAnimationFrame and only
-       ever repaints the canvas, so it stays smooth up to 120 fps. ============ */
+       characters. Every visible motion — spin, falling hearts,
+       drifting petals, fireflies — is computed from wall-clock time
+       and the loop is driven by a plain timer as well as animation
+       frames, so the scene keeps moving even when animation frames
+       stall (background tabs, battery saver, screenshot browsers),
+       and it stays smooth up to 120 fps where frames do flow. ============ */
   .bouquet-stage{position:relative;z-index:2;width:100%;max-width:780px;margin:clamp(22px,4.5vh,40px) auto 0;
     border-radius:24px;padding:clamp(14px,3vh,26px) clamp(6px,1.5vw,16px) clamp(10px,2vh,18px);
     background:
