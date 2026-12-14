@@ -188,81 +188,164 @@
   var countEl = document.getElementById('count');
   var toast = document.getElementById('toast');
   var STORE_KEY = 'missYouFlowersCount';
-  var count = 5;
+  var count = 10;
   try{
     var saved = parseInt(localStorage.getItem(STORE_KEY), 10);
-    if(!isNaN(saved) && saved >= 5 && saved <= 60) count = saved;
+    if(!isNaN(saved) && saved >= 10 && saved <= 60) count = saved;
   }catch(e){}
   countEl.textContent = count;
 
-  var PALETTES = [
-    ['#ffd3e6','#f9a8c9','#ff8fb8'],
-    ['#ffe3c2','#ffc9a3','#ff9e7d'],
-    ['#e6dcff','#c4b0f5','#9d83e8'],
-    ['#fff3df','#ffe8c7','#ffd98a']
-  ];
   var toastLines = ['this one is for you','thinking of you again','miss you, always','another one, because you','wish you were here','for your smile','you crossed my mind again','this bloom is yours'];
 
-  function bloomSVG(w,h,palette,type){
-    var head = '';
-    if(type === 'tulip'){
-      head = '<path d="M38 52 C34 34 38 20 44 12 C47 20 49 24 50 30 C51 24 53 20 56 12 C62 20 66 34 62 52 C58 62 42 62 38 52Z" fill="'+palette[1]+'"/>' +
-             '<path d="M44 12 C47 20 49 24 50 30 C51 24 53 20 56 12 C59 17 61 24 61 32 C55 26 45 26 39 32 C39 24 41 17 44 12Z" fill="'+palette[0]+'"/>' +
-             '<circle cx="50" cy="46" r="4" fill="'+palette[2]+'" opacity=".55"/>';
-    } else if(type === 'daisy'){
-      var petals = '';
-      for(var i=0;i<8;i++){ petals += '<ellipse cx="50" cy="26" rx="6.4" ry="13" fill="#fffaf2" transform="rotate('+(i*45)+' 50 44)"/>'; }
-      head = petals + '<circle cx="50" cy="44" r="9" fill="#ffd94d"/><circle cx="50" cy="44" r="4.6" fill="#f5a623"/>';
-    } else if(type === 'puff'){
-      var spokes = '';
-      for(var j=0;j<12;j++){ var a=j*30*Math.PI/180, x2=50+Math.sin(a)*17, y2=40-Math.cos(a)*17; spokes += '<line x1="50" y1="40" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="#f3efff" stroke-width="1.6"/><circle cx="'+x2.toFixed(1)+'" cy="'+y2.toFixed(1)+'" r="2.1" fill="#ffffff"/>'; }
-      head = spokes + '<circle cx="50" cy="40" r="5.4" fill="#e9e2ff"/>';
-    } else {
-      var p = '';
-      for(var k=0;k<5;k++){ p += '<ellipse cx="50" cy="28" rx="12" ry="19" fill="'+palette[k%palette.length]+'" transform="rotate('+(k*72)+' 50 48)"/>'; }
-      head = p + '<circle cx="50" cy="48" r="9" fill="#ffd98a"/><circle cx="50" cy="48" r="4.8" fill="#ffb703"/>';
+  /* --- Lilies, ASCII-art style: six pointed, slightly recurved petals,
+         white with pale sky-blue shading (a few solid royal blue),
+         bright orange dot stamens, emerald stems and leaves --- */
+  var lilyUID = 0;
+  var PETAL = 'M50 52 C42.5 40 41.5 24 45.5 9.5 C46.8 4.8 49 2 50 2 C51 2 53.2 4.8 54.5 9.5 C58.5 24 57.5 40 50 52 Z';
+  var PETAL_ANGLES = [0,60,120,180,240,300];
+  var ASCII_SPOTS = [
+    {x:37,y:32,c:'+'},{x:61,y:27,c:'·'},{x:52,y:66,c:'*'},{x:33,y:53,c:'·'},{x:65,y:49,c:'+'},{x:47,y:20,c:'·'}
+  ];
+
+  function lilyDefs(u, variant){
+    var stops = variant === 'blue'
+      ? '<stop offset="0" stop-color="#1e40af"/><stop offset=".55" stop-color="#2563eb"/><stop offset="1" stop-color="#7db4ff"/>'
+      : '<stop offset="0" stop-color="#a8d4f5"/><stop offset=".45" stop-color="#dff2ff"/><stop offset="1" stop-color="#ffffff"/>';
+    return '<defs>' +
+      '<linearGradient id="lilyPetal'+u+'" gradientUnits="userSpaceOnUse" x1="50" y1="52" x2="50" y2="2">'+stops+'</linearGradient>' +
+      '<pattern id="lilyDots'+u+'" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r=".95" fill="#ffffff" opacity=".85"/><circle cx="3.9" cy="3.9" r=".7" fill="#7cc4ff" opacity=".9"/></pattern>' +
+      '<linearGradient id="lilyBud'+u+'" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#7ed491"/><stop offset=".55" stop-color="#d9f6e3"/><stop offset="1" stop-color="#ffffff"/></linearGradient>' +
+      '</defs>';
+  }
+  function lilyStem(){
+    return '<g class="lily-stem">' +
+      '<path d="M50 190 C47 152 46 108 50 58" stroke="#1faa59" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+      '<path d="M47.5 186 C45 150 44.5 110 48 62" stroke="#4ade80" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".55"/>' +
+      '<path d="M49 168 C34 164 24 152 22 136 C38 140 47 152 49 168 Z" fill="#22b573"/>' +
+      '<path d="M51 176 C66 172 76 160 78 144 C62 148 53 160 51 176 Z" fill="#159947"/>' +
+      '<path d="M50 184 C42 178 40 168 42 158 C48 164 50 174 50 184 Z" fill="#2fbf71"/>' +
+      '</g>';
+  }
+  function lilySVG(w,h,variant){
+    lilyUID++;
+    var u = lilyUID;
+    var ridge = variant === 'blue' ? 'rgba(219,234,254,.65)' : 'rgba(125,196,255,.55)';
+    var edge = variant === 'blue' ? '#1d4ed8' : '#9fd0f5';
+    var base='', tex='', ridges='', bits='', stam='', i, a, ex, ey;
+    for(i=0;i<6;i++){
+      base   += '<g transform="rotate('+PETAL_ANGLES[i]+' 50 50)"><path d="'+PETAL+'" fill="url(#lilyPetal'+u+')" stroke="'+edge+'" stroke-width=".7"/></g>';
+      tex    += '<g transform="rotate('+PETAL_ANGLES[i]+' 50 50)"><path d="'+PETAL+'" fill="url(#lilyDots'+u+')"/></g>';
+      ridges += '<g transform="rotate('+PETAL_ANGLES[i]+' 50 50)"><path d="M50 49 C48.6 36 48.6 21 50 7" stroke="'+ridge+'" stroke-width="1.1" fill="none"/></g>';
     }
+    for(i=0;i<ASCII_SPOTS.length;i++){
+      var b = ASCII_SPOTS[i];
+      bits += '<text class="ascii-bit" x="'+b.x+'" y="'+b.y+'" font-size="7" fill="'+(variant==='blue' ? '#dbeafe' : '#7cc4ff')+'" style="animation-delay:'+(i*0.43).toFixed(2)+'s">'+b.c+'</text>';
+    }
+    for(i=0;i<6;i++){
+      a = (i*60+30)*Math.PI/180; ex = 50+Math.sin(a)*8.5; ey = 50-Math.cos(a)*8.5;
+      stam += '<line x1="50" y1="50" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" stroke="#e07b00" stroke-width="1.1"/><circle cx="'+ex.toFixed(1)+'" cy="'+ey.toFixed(1)+'" r="2.1" fill="#ff8c1a"/>';
+    }
+    stam += '<circle cx="50" cy="50" r="2.6" fill="#ffb020"/><circle cx="46.5" cy="54" r="1.2" fill="#ffc21f"/><circle cx="54" cy="46" r="1.1" fill="#ff9d00"/><circle cx="53.5" cy="54.5" r="1" fill="#ffc21f"/>';
     return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 100 190" fill="none" aria-hidden="true">' +
-      '<path d="M50 188 C46 148 44 108 50 58" stroke="#2d6a4f" stroke-width="5" stroke-linecap="round"/>' +
-      '<path d="M49 152 C31 147 21 136 19 121 C34 123 46 134 49 152Z" fill="#3f9e63"/>' +
-      '<path d="M51 132 C67 126 75 115 77 100 C62 104 53 115 51 132Z" fill="#2f7d4e"/>' +
-      '<g>'+head+'</g></svg>';
+      lilyDefs(u, variant) +
+      lilyStem() +
+      '<g class="lily-bloom"><g class="lily-shimmer">' + base +
+      '<g opacity=".38">' + tex + '</g>' + ridges + bits + stam +
+      '</g>' +
+      '<g class="lily-budmini"><path d="M50 60 C43.5 47 44.5 31 50 20 C55.5 31 56.5 47 50 60 Z" fill="url(#lilyBud'+u+')" stroke="#2f9e5f" stroke-width="1.2"/><path d="M50 58 C48 46 48 34 50 24" stroke="#2f9e5f" stroke-width="1.2" fill="none"/></g>' +
+      '</g></svg>';
+  }
+  function budSVG(w,h){
+    lilyUID++;
+    var u = lilyUID;
+    return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 100 190" fill="none" aria-hidden="true">' +
+      lilyDefs(u, 'white') +
+      lilyStem() +
+      '<g><path d="M50 62 C40.5 43 42.5 19 50 4 C57.5 19 59.5 43 50 62 Z" fill="url(#lilyBud'+u+')" stroke="#2f9e5f" stroke-width="1.4"/>' +
+      '<path d="M50 60 C47.5 44 47.5 26 50 10 M43 52 C45 40 46 30 48 20 M57 52 C55 40 54 30 52 20" stroke="#2f9e5f" stroke-width="1.3" fill="none" opacity=".8"/></g></svg>';
   }
 
-  /* positions are % across the wide island's grassy dome */
+  /* positions are % across the island's grassy dome, clustered bottom-center */
   var spots = [
-    {x:50,y:0},{x:40,y:3},{x:61,y:2},{x:30,y:8},{x:70,y:7},
-    {x:45,y:8},{x:55,y:10},{x:22,y:13},{x:78,y:12},{x:35,y:13},
-    {x:65,y:14},{x:50,y:13},{x:27,y:17},{x:73,y:17},{x:42,y:17},
-    {x:58,y:18},{x:33,y:20},{x:67,y:20},{x:47,y:21},{x:53,y:22}
+    {x:50,y:0},{x:42,y:3},{x:58,y:2},{x:36,y:7},{x:64,y:6},
+    {x:46,y:9},{x:54,y:10},{x:31,y:12},{x:69,y:11},{x:50,y:13},
+    {x:39,y:14},{x:61,y:15},{x:27,y:16},{x:73,y:16},{x:44,y:17},
+    {x:56,y:18},{x:34,y:19},{x:66,y:19},{x:48,y:20},{x:52,y:21}
   ];
-  var types = ['daisy','puff','tulip','round','puff','tulip','round','daisy','tulip','round','puff','daisy','round','tulip','round','daisy','puff','round','tulip','daisy'];
+  /* most lilies white, a few solid blue mixed in */
+  var bouquetVariants = ['white','white','blue','white','white','blue','white','white','blue','white'];
   var planted = 0;
 
   function addFlower(animate){
     if(planted >= spots.length) return null;
     var spot = spots[planted];
-    var type = types[planted % types.length];
+    var idx = planted;
     planted++;
-    var palette = PALETTES[Math.floor(Math.random()*PALETTES.length)];
-    var h = 74 + Math.random()*36;
-    if(type === 'puff') h += 20;
+    var variant = idx < bouquetVariants.length ? bouquetVariants[idx] : (Math.random() < 0.3 ? 'blue' : 'white');
+    var h = 88 + Math.random()*38;
     var w = h * 0.52;
     var el = document.createElement('div');
-    el.className = 'gflower' + (animate ? ' blooming' : '');
-    if(type === 'puff') el.style.filter = 'drop-shadow(0 0 12px rgba(255,246,214,.75)) drop-shadow(0 6px 12px rgba(0,0,0,.25))';
+    el.className = 'gflower' + (animate ? ' growing' : '');
     el.style.left = 'calc(' + spot.x + '% - ' + (w/2) + 'px)';
     el.style.top = spot.y + '%';
-    el.style.setProperty('--dur', (3.6 + Math.random()*2.4).toFixed(2)+'s');
     el.style.zIndex = String(2 + planted);
-    el.innerHTML = bloomSVG(w, h, palette, type);
+    el.innerHTML = lilySVG(w, h, variant);
     garden.appendChild(el);
     return el;
   }
-  for(var s=0; s<5; s++) addFlower(false);
-  /* restore extra saved flowers (visual only, capped) */
-  var extra = Math.min(count - 5, spots.length - 5);
-  for(var x2=0; x2<extra; x2++) addFlower(false);
+
+  /* When the garden opens: one small bud on a single stem first, then the
+     bouquet shoots up and opens lily by lily over about 5 seconds. */
+  var bouquetStarted = false;
+  function startBouquet(){
+    if(bouquetStarted) return;
+    bouquetStarted = true;
+    var total = 10 + Math.min(Math.max(count - 10, 0), spots.length - 10);
+    if(reduce){
+      for(var i=0;i<total;i++) addFlower(false);
+      return;
+    }
+    var budSpot = spots[0];
+    var bh = 86, bw = bh * 0.52;
+    var bud = document.createElement('div');
+    bud.className = 'gflower bud-in';
+    bud.style.left = 'calc(' + budSpot.x + '% - ' + (bw/2) + 'px)';
+    bud.style.top = budSpot.y + '%';
+    bud.style.zIndex = '3';
+    bud.innerHTML = budSVG(bw, bh);
+    garden.appendChild(bud);
+    var step = Math.min(420, Math.max(260, (5000 - 1100) / Math.max(total, 1)));
+    setTimeout(function(){
+      if(bud.parentNode) bud.parentNode.removeChild(bud);
+      for(var i=0;i<total;i++){
+        (function(i){ setTimeout(function(){ addFlower(true); }, i * step); })(i);
+      }
+    }, 950);
+  }
+  var entryEl = document.getElementById('entryScreen');
+  if(entryEl && !reduce){
+    var entryWatcher = new MutationObserver(function(){
+      if(entryEl.classList.contains('is-open')){ startBouquet(); entryWatcher.disconnect(); }
+    });
+    entryWatcher.observe(entryEl, {attributes:true, attributeFilter:['class']});
+    setTimeout(function(){ if(!document.getElementById('entryScreen')) startBouquet(); }, 1500);
+  } else {
+    startBouquet();
+  }
+
+  /* tiny twinkling star dots and "+" sparkles around the garden */
+  for(var sp=0; sp<16; sp++){
+    var sk = document.createElement('span');
+    var isPlus = sp % 3 === 0;
+    sk.className = 'lily-spark' + (isPlus ? ' plus' : '');
+    sk.style.left = (4 + Math.random()*92) + '%';
+    sk.style.top = (-4 + Math.random()*44) + '%';
+    sk.style.setProperty('--sd', (2.2 + Math.random()*2.6).toFixed(2) + 's');
+    sk.style.animationDelay = (Math.random()*2.4).toFixed(2) + 's';
+    var sz = isPlus ? 13 + Math.random()*8 : 3 + Math.random()*3;
+    sk.style.width = sz + 'px'; sk.style.height = sz + 'px';
+    island.appendChild(sk);
+  }
 
   function saveCount(){ try{ localStorage.setItem(STORE_KEY, String(count)); }catch(e){} }
 
