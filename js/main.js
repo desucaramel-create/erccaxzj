@@ -265,33 +265,55 @@
       '<path d="M50 60 C47.5 44 47.5 26 50 10 M43 52 C45 40 46 30 48 20 M57 52 C55 40 54 30 52 20" stroke="#2f9e5f" stroke-width="1.3" fill="none" opacity=".8"/></g></svg>';
   }
 
-  /* positions are % across the island's grassy dome, clustered bottom-center */
+  /* positions are % across the island's grassy dome — LAYERED by depth:
+     back row tiny & high, mid row medium, front row BIG & low so the bouquet feels deep and full.
+     s = scale, layer = back|mid|front */
   var spots = [
-    {x:50,y:0},{x:42,y:3},{x:58,y:2},{x:36,y:7},{x:64,y:6},
-    {x:46,y:9},{x:54,y:10},{x:31,y:12},{x:69,y:11},{x:50,y:13},
-    {x:39,y:14},{x:61,y:15},{x:27,y:16},{x:73,y:16},{x:44,y:17},
-    {x:56,y:18},{x:34,y:19},{x:66,y:19},{x:48,y:20},{x:52,y:21}
+    /* back row — small, behind everything */
+    {x:50,y:-6,s:.58,layer:'back'},{x:40,y:-4,s:.54,layer:'back'},{x:60,y:-5,s:.56,layer:'back'},{x:32,y:-1,s:.52,layer:'back'},{x:68,y:-2,s:.53,layer:'back'},
+    /* mid-back */
+    {x:45,y:1,s:.78,layer:'back'},{x:55,y:0,s:.80,layer:'back'},{x:36,y:4,s:.76,layer:'back'},{x:64,y:3,s:.77,layer:'back'},
+    /* mid row — the heart of the bouquet */
+    {x:50,y:5,s:1.02,layer:'mid'},{x:42,y:7,s:.98,layer:'mid'},{x:58,y:6,s:1.0,layer:'mid'},{x:30,y:9,s:.92,layer:'mid'},{x:70,y:8,s:.94,layer:'mid'},
+    /* front row — BIG hero lilies */
+    {x:46,y:11,s:1.38,layer:'front'},{x:56,y:12,s:1.42,layer:'front'},{x:36,y:13,s:1.28,layer:'front'},{x:64,y:13,s:1.30,layer:'front'},{x:50,y:15,s:1.48,layer:'front'},
+    /* extra planting spots when she taps */
+    {x:26,y:12,s:1.12,layer:'mid'},{x:74,y:11,s:1.14,layer:'mid'},{x:40,y:16,s:1.34,layer:'front'},{x:60,y:17,s:1.36,layer:'front'},{x:48,y:19,s:1.44,layer:'front'},
+    {x:33,y:18,s:1.22,layer:'front'},{x:67,y:18,s:1.24,layer:'front'},{x:52,y:20,s:1.40,layer:'front'},{x:44,y:21,s:1.32,layer:'front'}
   ];
   /* most lilies white, a few solid blue mixed in */
-  var bouquetVariants = ['white','white','blue','white','white','blue','white','white','blue','white'];
+  var bouquetVariants = ['white','white','blue','white','white','white','blue','white','white','blue','white','white','blue','white','white','blue','white','white','blue','white'];
   var planted = 0;
 
-  function addFlower(animate){
-    if(planted >= spots.length) return null;
-    var spot = spots[planted];
-    var idx = planted;
-    planted++;
-    var variant = idx < bouquetVariants.length ? bouquetVariants[idx] : (Math.random() < 0.3 ? 'blue' : 'white');
-    var h = 88 + Math.random()*38;
+  function addFlower(animate, spotOverride, variantOverride, isWild){
+    var spot, idx;
+    if(spotOverride){ spot = spotOverride; idx = planted; }
+    else {
+      if(planted >= spots.length) return null;
+      spot = spots[planted]; idx = planted; planted++;
+    }
+    var variant = variantOverride || (idx < bouquetVariants.length ? bouquetVariants[idx] : (Math.random() < 0.3 ? 'blue' : 'white'));
+    var baseH = 118;
+    var h = baseH * (spot.s || 1) * (0.94 + Math.random()*0.12);
     var w = h * 0.52;
     var el = document.createElement('div');
-    el.className = 'gflower' + (animate ? ' growing' : '');
+    el.className = 'gflower ' + (spot.layer || 'mid') + (animate ? ' growing' : '');
     el.style.left = 'calc(' + spot.x + '% - ' + (w/2) + 'px)';
     el.style.top = spot.y + '%';
-    el.style.zIndex = String(2 + planted);
+    el.style.zIndex = String(isWild ? 1 : (spot.layer === 'front' ? 12 + idx : spot.layer === 'back' ? 2 + idx : 6 + idx));
     el.innerHTML = lilySVG(w, h, variant);
     garden.appendChild(el);
     return el;
+  }
+  /* wild back-layer lilies: always there, small and soft behind the counted bouquet — makes it lush from the first second */
+  var wildSpots = [
+    {x:22,y:2,s:.48,layer:'back'},{x:78,y:1,s:.50,layer:'back'},{x:18,y:8,s:.55,layer:'back'},{x:82,y:7,s:.54,layer:'back'},
+    {x:28,y:-3,s:.44,layer:'back'},{x:72,y:-4,s:.45,layer:'back'},{x:14,y:14,s:.60,layer:'back'},{x:86,y:13,s:.58,layer:'back'}
+  ];
+  function plantWild(){
+    for(var wi=0; wi<wildSpots.length; wi++){
+      addFlower(false, wildSpots[wi], wi % 3 === 1 ? 'blue' : 'white', true);
+    }
   }
 
   /* When the garden opens: one small bud on a single stem first, then the
@@ -300,13 +322,16 @@
   function startBouquet(){
     if(bouquetStarted) return;
     bouquetStarted = true;
+    plantWild();
     var total = 10 + Math.min(Math.max(count - 10, 0), spots.length - 10);
+    /* first open is fuller: show 19 layered lilies (counter still starts at 10 — the extra depth blooms in with the bouquet) */
+    if(total < 19) total = 19;
     if(reduce){
       for(var i=0;i<total;i++) addFlower(false);
       return;
     }
-    var budSpot = spots[0];
-    var bh = 86, bw = bh * 0.52;
+    var budSpot = spots[9];
+    var bh = 118, bw = bh * 0.52;
     var bud = document.createElement('div');
     bud.className = 'gflower bud-in';
     bud.style.left = 'calc(' + budSpot.x + '% - ' + (bw/2) + 'px)';
@@ -334,7 +359,7 @@
   }
 
   /* tiny twinkling star dots and "+" sparkles around the garden */
-  for(var sp=0; sp<16; sp++){
+  for(var sp=0; sp<26; sp++){
     var sk = document.createElement('span');
     var isPlus = sp % 3 === 0;
     sk.className = 'lily-spark' + (isPlus ? ' plus' : '');
@@ -410,18 +435,40 @@
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); plant(); }
   });
 
-  /* fireflies on the island */
-  var ffCount = isMobile ? 8 : 14;
+  /* fireflies on the island — more, glowier, drifting wider */
+  var ffCount = isMobile ? 14 : 24;
   for(var f=0; f<ffCount; f++){
     var ff = document.createElement('span');
-    ff.className = 'firefly-dot';
-    ff.style.left = (8 + Math.random()*84) + '%';
-    ff.style.top = (6 + Math.random()*46) + '%';
-    ff.style.setProperty('--fx', (Math.random()*44-22)+'px');
-    ff.style.setProperty('--fy', (Math.random()*-36-6)+'px');
-    ff.style.setProperty('--fd', (5 + Math.random()*5)+'s');
+    ff.className = 'firefly-dot' + (f % 5 === 3 ? ' warm' : f % 5 === 4 ? ' cool' : '');
+    ff.style.left = (4 + Math.random()*92) + '%';
+    ff.style.top = (2 + Math.random()*58) + '%';
+    ff.style.setProperty('--fx', (Math.random()*72-36)+'px');
+    ff.style.setProperty('--fy', (Math.random()*-52-8)+'px');
+    ff.style.setProperty('--fd', (5 + Math.random()*6)+'s');
+    ff.style.animationDelay = (Math.random()*3).toFixed(2) + 's, ' + (Math.random()*2).toFixed(2) + 's';
+    var ffsz = 4 + Math.random()*4;
+    ff.style.width = ffsz + 'px'; ff.style.height = ffsz + 'px';
     scene.appendChild(ff);
   }
+
+  /* soft petals floating down slowly over the garden */
+  (function petals(){
+    if(reduce) return;
+    var layer = document.getElementById('petalLayer');
+    if(!layer) return;
+    var n = isMobile ? 10 : 16;
+    for(var p=0; p<n; p++){
+      var pet = document.createElement('span');
+      pet.className = 'fall-petal' + (p % 4 === 2 ? ' blue' : '');
+      var sz = 10 + Math.random()*10;
+      pet.style.width = sz + 'px'; pet.style.height = sz * 0.78 + 'px';
+      pet.style.left = (6 + Math.random()*88) + '%';
+      pet.style.setProperty('--pd', (10 + Math.random()*7).toFixed(1) + 's');
+      pet.style.setProperty('--pdel', (-Math.random()*14).toFixed(1) + 's');
+      pet.innerHTML = '<i></i>';
+      layer.appendChild(pet);
+    }
+  })();
 
   /* stars canvas */
   var canvas = document.getElementById('stars'), sctx = canvas.getContext('2d'), stars = [];
@@ -429,16 +476,17 @@
     var page = document.getElementById('pageRoot');
     canvas.width = page.clientWidth; canvas.height = page.clientHeight;
     stars = [];
-    var n = isMobile ? 70 : 120;
-    for(var i=0;i<n;i++) stars.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height*.7, r:Math.random()*1.4+.3, p:Math.random()*Math.PI*2});
+    var n = isMobile ? 100 : 170;
+    for(var i=0;i<n;i++) stars.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height*.78, r:Math.random()*1.7+.3, p:Math.random()*Math.PI*2, warm: Math.random() < .22});
   }
   sizeStars(); window.addEventListener('resize', sizeStars);
   function drawStars(t){
     sctx.clearRect(0,0,canvas.width,canvas.height);
     stars.forEach(function(s){
-      var tw = reduce ? .8 : .55 + .45*Math.sin(t/900 + s.p);
-      sctx.globalAlpha = tw; sctx.fillStyle = '#efeaff';
+      var tw = reduce ? .85 : .45 + .55*Math.sin(t/800 + s.p);
+      sctx.globalAlpha = tw; sctx.fillStyle = s.warm ? '#ffe9b8' : '#efeaff';
       sctx.beginPath(); sctx.arc(s.x, s.y, s.r, 0, Math.PI*2); sctx.fill();
+      if(s.r > 1.55){ sctx.globalAlpha = tw * .5; sctx.fillRect(s.x - s.r*3.2, s.y - .6, s.r*6.4, 1.2); sctx.fillRect(s.x - .6, s.y - s.r*3.2, 1.2, s.r*6.4); }
     });
     sctx.globalAlpha = 1;
     if(!reduce) requestAnimationFrame(drawStars);
