@@ -69,7 +69,7 @@
 
   /* ---------- constants, straight from bouqet.py ---------- */
   var SPIN_SPEED = 0.55, TILT = 0.30, CAM_DIST = 4.0, TYPE_CPS = 18.0;
-  var NUM_HEARTS = 16, NUM_PETALS = 26;
+  var NUM_HEARTS = 22, NUM_PETALS = 30;
   var HEART_CH = '♥';
   var SHADE = '.:-=+*%@', PETAL_SHADE = '.:+*#%', CORE_SHADE = '.:-=+*';
   var PETAL_CHARS = [',', "'", '`', '.'];
@@ -77,7 +77,7 @@
   var LX = -0.45, LY = 0.6, LZ = 0.66;
   (function(){ var n = Math.sqrt(LX*LX + LY*LY + LZ*LZ); LX /= n; LY /= n; LZ /= n; })();
   var CEN = [0, 0.14, 0], DOME = 0.68, CORE_R = 0.50, NECK = [0, -0.10, 0], STEM_CUT = 0.24;
-  var Y0 = -0.30, Y1 = 0.30, R0 = 0.05, R1 = 0.44, KC = (R1 - R0) / (Y1 - Y0), BY = -0.06;
+  var Y0 = -0.34, Y1 = 0.34, R0 = 0.05, R1 = 0.52, KC = (R1 - R0) / (Y1 - Y0), BY = -0.06;
   var ROSE = 0, SUN = 1, DAISY = 2, SAKURA = 3, LILY = 4, TULIP = 5, HYDRA = 6;
   var RADIAL = [1.0, 0.99, 0.98, 1.0, 1.04, 1.10, 0.96];
   var NTAB = 96;
@@ -94,10 +94,10 @@
   var TULIP_PURPLE = [54,91,97,134,140,183], BLUE = [61,68,69,75,111,117,153];
   var LAVENDER = [54,55,97,98,134,140,183], GREENS = [22,28,28,34,35,71,77,114];
   var EUCALYPTUS = [22,28,29,35,65,72,107,108,114], CORE_GREEN = [22,22,23,28,29,34];
-  var PAPER_PINK = [95,132,168,174,211,217,224], PAPER_LAV = [97,103,140,146,183,189,225];
-  var PAPER_CREAM = [101,137,144,180,187,223,230,231], TISSUE = [138,175,181,218,224,225,231];
-  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [52,88,124,160,197,204,217,231];
-  var HEART_PRINT = [89,125,161,197], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
+  var PAPER_PINK = [168,174,211,217,224,225,231], PAPER_LAV = [140,146,183,189,225,231];
+  var PAPER_CREAM = [180,187,223,230,231], TISSUE = [138,175,181,218,224,225,231];
+  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [124,160,166,197,203,209,216];
+  var HEART_PRINT = [197,204,211,218], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
   var CUT_END = [151,187,230], HEART_COLORS = [161,197,204,205,211,218], PETAL_COLORS = [175,211,217,218,224,225];
 
   var SPEC = [];
@@ -190,6 +190,13 @@
     var pts = [];
     function P(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
       pts.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal,
+                tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
+    }
+    /* the bow lives in its own list: it is drawn facing the viewer on
+       the front of the cone (see renderFrame), not spun with the rest */
+    var bowPts = [];
+    function BP(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
+      bowPts.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal,
                 tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
     }
     var twoPi = 2 * Math.PI;
@@ -346,12 +353,13 @@
       }
     }
 
-    /* the paper wrap cone */
-    var rings = n1(52);
+    /* the paper wrap cone — dense and bright, so its cone shape
+       reads clearly against the dark stage */
+    var rings = n1(64);
     for(i=0;i<rings;i++){
       var tw = i / (rings - 1);
       var rw = R0 + (R1 - R0) * tw;
-      var cnt = Math.max(10, Math.floor(170 * rw * K));
+      var cnt = Math.max(10, Math.floor(230 * rw * K));
       for(j=0;j<cnt;j++){
         var ph = (j + rnd.random() * 0.9) / cnt * twoPi;
         var cw = Math.cos(ph), sw = Math.sin(ph);
@@ -360,7 +368,7 @@
         if(cuff) rrw *= 1.0 + 0.08 * (tw - 0.9) / 0.1;
         var yw = Y0 + (Y1 - Y0) * tw + 0.045 * (Math.abs(Math.sin(5 * ph + 0.3)) - 0.55) * Math.pow(tw, 4);
         var dw = fmod1(ph - (0.7 + 2.1 * tw) + Math.PI + twoPi) - Math.PI;
-        var toneW = 0.30 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.14 * (1 - tw);
+        var toneW = 0.58 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.06 * (1 - tw);
         var palW;
         if(cuff){ palW = PAPER_CREAM; toneW += 0.10; }
         else if(Math.abs(dw) < 0.55){
@@ -376,7 +384,7 @@
     for(k=0;k<7;k++){
       var th2 = 0.14 + 0.11 * k;
       var rh = R0 + (R1 - R0) * th2;
-      var cntH = Math.max(5, Math.floor(rh * 17 * K));
+      var cntH = Math.max(5, Math.floor(rh * 22 * K));
       for(j=0;j<cntH;j++){
         var phH = (j + 0.5 * (k % 2)) / cntH * twoPi;
         var dH = fmod1(phH - (0.7 + 2.1 * th2) + Math.PI + twoPi) - Math.PI;
@@ -384,7 +392,7 @@
         var cH = Math.cos(phH), sH = Math.sin(phH);
         var rrH = rh * (1.0 + 0.05 * (0.3 + 0.7 * th2) * Math.sin(7 * phH + 1.3 * th2)) * 1.012;
         var nH = norm([cH, -KC, sH]);
-        P(rrH * cH, Y0 + (Y1 - Y0) * th2, rrH * sH, nH[0], nH[1], nH[2], HEART_PRINT, 0.30, false, HEART_CH, 0.03);
+        P(rrH * cH, Y0 + (Y1 - Y0) * th2, rrH * sH, nH[0], nH[1], nH[2], HEART_PRINT, 0.55, false, HEART_CH, 0.03);
       }
     }
 
@@ -419,20 +427,21 @@
       [-0.016, -0.005, 0.005, 0.016].forEach(function(dy){
         var rrB = br + KC * dy;
         P(rrB * cB, BY + dy, rrB * sB, cB, -0.1, sB, RIBBON,
-          0.28 + 0.12 * Math.sin(3 * phB) + (dy === 0.005 ? 0.12 : 0), true, null, 0);
+          0.48 + 0.12 * Math.sin(3 * phB) + (dy === 0.005 ? 0.12 : 0), true, null, 0);
       });
     }
 
-    /* the bow: two loops and a knot, on the front of the cone */
-    var k0y = BY, k0z = coneR(BY) + 0.03;
+    /* the bow: two big loops and a knot, on the front of the cone —
+       collected into bowPts so it is always drawn facing the viewer */
+    var k0y = BY, k0z = coneR(BY) + 0.05;
     var e1 = [1, 0, 0], e2 = norm([0, 1, KC]), nB = norm([0, -KC, 1]);
     function bowPt(xx, yy, h){
       return [xx * e1[0] + yy * e2[0] + nB[0] * h,
               k0y + xx * e1[1] + yy * e2[1] + nB[1] * h,
               k0z + xx * e1[2] + yy * e2[2] + nB[2] * h];
     }
-    var BL = 0.20, BW = 0.075;
-    var nuB = n1(24), nvB = n1(9);
+    var BL = 0.30, BW = 0.115;
+    var nuB = n1(40), nvB = n1(13);
     [-1, 1].forEach(function(sideS){
       var alpha = 0.42;
       var dx2 = sideS * Math.cos(alpha), dy2 = Math.sin(alpha);
@@ -444,15 +453,15 @@
           var vv = iv / (nvB - 1) * 2 - 1;
           var xx = dx2 * BL * uu + px2 * wv * vv;
           var yy = dy2 * BL * uu + py2 * wv * vv;
-          var toneB = 0.26 - 0.34 * (1 - Math.abs(vv)) * Math.sin(Math.PI * uu) + (Math.abs(vv) > 0.8 ? 0.10 : 0);
+          var toneB = 0.48 - 0.30 * (1 - Math.abs(vv)) * Math.sin(Math.PI * uu) + (Math.abs(vv) > 0.8 ? 0.10 : 0);
           var pb = bowPt(xx, yy, 0.010);
-          P(pb[0], pb[1], pb[2], nB[0], nB[1], nB[2], RIBBON, toneB, true, null, 0.01);
+          BP(pb[0], pb[1], pb[2], nB[0], nB[1], nB[2], RIBBON, toneB, true, null, 0.06);
         }
       }
     });
     for(i=0;i<6;i++) for(j=0;j<6;j++){
-      var pk = bowPt((i / 5 * 2 - 1) * 0.030, (j / 5 * 2 - 1) * 0.026, 0.020);
-      P(pk[0], pk[1], pk[2], nB[0], nB[1], nB[2], RIBBON, 0.40 - 0.08 * j / 5, true, null, 0.02);
+      var pk = bowPt((i / 5 * 2 - 1) * 0.046, (j / 5 * 2 - 1) * 0.040, 0.020);
+      BP(pk[0], pk[1], pk[2], nB[0], nB[1], nB[2], RIBBON, 0.58 - 0.08 * j / 5, true, null, 0.08);
     }
 
     /* cut stem ends fanning out below the wrap, and the twine rings */
@@ -501,7 +510,7 @@
     var stars = [];
     for(i=0;i<70;i++) stars.push([rnd.random(), rnd.random(), rnd.uniform(0, 6.28), rnd.uniform(0.6, 2.2)]);
 
-    return { pts: pts, flowers: flowers, babies: babies, sparkles: sparkles, flies: flies, stars: stars, K: K };
+    return { pts: pts, bowPts: bowPts, flowers: flowers, babies: babies, sparkles: sparkles, flies: flies, stars: stars, K: K };
   }
 
   /* ================= dynamic_points: swaying ribbon tails + cords,
@@ -801,9 +810,9 @@
   (function initParticles(){
     var i;
     for(i=0;i<NUM_HEARTS;i++)
-      hearts.push([Math.random(), Math.random() * 1.25, 0.10 + Math.random() * 0.07, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
+      hearts.push([Math.random(), Math.random(), 0.24 + Math.random() * 0.12, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
     for(i=0;i<NUM_PETALS;i++)
-      petals.push([Math.random(), Math.random() * 1.25, 0.14 + Math.random() * 0.08, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
+      petals.push([Math.random(), Math.random(), 0.28 + Math.random() * 0.14, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
   })();
 
   function renderFrame(t, ang){
@@ -823,19 +832,6 @@
       else if(tw > 0.5) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 247);
       else if(tw > 0.0) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 240);
     }
-    for(i=0;i<hearts.length;i++){
-      var hh2 = hearts[i];
-      var hcol = Math.floor((hh2[0] + 0.03 * Math.sin(t * 1.2 + hh2[3])) * cols) % cols;
-      if(hcol < 0) hcol += cols;
-      plot(hcol, Math.floor((1.25 - ((hh2[1] + t * hh2[2]) % 1.25)) * rows), -50, 9829, hh2[4]);
-    }
-    for(i=0;i<petals.length;i++){
-      var pp = petals[i];
-      var pcol = Math.floor((pp[0] + 0.07 * Math.sin(t * 0.9 + pp[3])) * cols) % cols;
-      if(pcol < 0) pcol += cols;
-      plot(pcol, Math.floor((1.25 - ((pp[1] + t * pp[2]) % 1.25)) * rows), -50, PETAL_CHARS[Math.floor(t * 2.2 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
-    }
-
     drawCore();
     for(i=0;i<scene.flowers.length;i++){
       var fl = scene.flowers[i];
@@ -844,6 +840,36 @@
     }
     drawPoints(scene.pts);
     drawPoints(dynamicPoints(t, scene.K));
+
+    /* the bow, drawn facing the viewer on the front of the cone.
+       The cone is round, so the bow stays pinned to its front while
+       the bouquet spins behind it: rendered with the spin rotation
+       switched off, so it can never rotate to the back and vanish
+       the way it did when it was part of the spinning scene. */
+    if(scene.bowPts && scene.bowPts.length){
+      var saveCa = cam.ca, saveSa = cam.sa;
+      cam.ca = 1; cam.sa = 0;
+      drawPoints(scene.bowPts);
+      cam.ca = saveCa; cam.sa = saveSa;
+    }
+
+    /* falling hearts and drifting petals, drawn LAST in screen space
+       (z forced to the front) so they travel visibly down across the
+       bouquet instead of hiding behind it: at these speeds each one
+       crosses the whole grid in about 3-4 seconds, swaying as it
+       falls, so the motion is obvious within a couple of seconds. */
+    for(i=0;i<hearts.length;i++){
+      var hh2 = hearts[i];
+      var hcol2 = Math.floor((hh2[0] + 0.06 * Math.sin(t * 1.6 + hh2[3])) * cols) % cols;
+      if(hcol2 < 0) hcol2 += cols;
+      plot(hcol2, Math.floor(fmod1(hh2[1] + t * hh2[2]) * rows), 1e6, 9829, hh2[4]);
+    }
+    for(i=0;i<petals.length;i++){
+      var pp = petals[i];
+      var pcol2 = Math.floor((pp[0] + 0.10 * Math.sin(t * 1.3 + pp[3])) * cols) % cols;
+      if(pcol2 < 0) pcol2 += cols;
+      plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
+    }
 
     var show = clamp((t - 2.5) / 2.0, 0, 1);
     if(show > 0){
@@ -866,8 +892,8 @@
       for(i=0;i<scene.flies.length;i++){
         var fy2 = scene.flies[i];
         for(var fk=0; fk<4; fk++){
-          var fa = fy2[3] + t * fy2[2] - fk * 0.10 * (fy2[2] > 0 ? 1 : -1);
-          var fyy = fy2[1] + 0.08 * Math.sin(t * 0.9 + fy2[3]);
+          var fa = fy2[3] + t * fy2[2] * 2.1 - fk * 0.10 * (fy2[2] > 0 ? 1 : -1);
+          var fyy = fy2[1] + 0.14 * Math.sin(t * 1.7 + fy2[3]);
           p = project(fy2[0] * Math.cos(fa), fyy, fy2[0] * Math.sin(fa));
           plot(p[0], p[1], p[2] + 0.1, flyChars[fk][0], flyChars[fk][1]);
         }
@@ -1077,13 +1103,13 @@
   };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
-  /* the wall-clock driver: paints a frame every ~90 ms no matter what
+  /* the wall-clock driver: paints a frame every ~50 ms no matter what
      animation frames are doing, so the spin, hearts, petals and
      fireflies visibly move in any browser */
   setInterval(function(){
     if(!started || reduceMotion) return;
     step(performance.now());
-  }, 90);
+  }, 50);
   /* coming back to the tab: repaint at once with the current
      wall-clock angle instead of waiting for the next tick */
   document.addEventListener('visibilitychange', function(){
@@ -1097,49 +1123,25 @@
     document.fonts.ready.then(function(){ if(reduceMotion && scene){ try{ renderFrame(6.0, 0.8); }catch(e){} } });
   }
 })();
-/* --- Entry love emojis: each emoji's position is computed from the
-       wall clock on a plain timer (the same float-up path the CSS
-       keyframes used: rise 114% of the screen height with a gentle
-       sway, fade in at the bottom, out at the top). No CSS animation
-       and no animation frames are involved, so the drift stays
-       clearly visible — several percent of the screen per second —
-       even in browsers where animations stall. --- */
+/* --- Entry love emojis: the rise is the CSS emojiRise keyframe
+       animation (see the stylesheet), compositor-driven so it cannot
+       be stalled by timer or animation-frame throttling, and it does
+       not switch off when the browser reports prefers-reduced-motion
+       (see the bouquet script: honoring it froze the emojis in
+       place). This timer only re-asserts that the animation is
+       running, in case anything paused it. --- */
 (function(){
-  /* Always runs — the emoji drift does not switch off when the
-     browser reports prefers-reduced-motion (see the bouquet script:
-     honoring it froze the emojis in place). */
-  var reduce = false;
-  if(reduce) return;
   var entry = document.getElementById('entryScreen');
   if(!entry) return;
   var spans = entry.querySelectorAll('.entry-emojis span');
-  var items = [];
-  for(var i=0;i<spans.length;i++){
-    var el = spans[i];
-    var fd = parseFloat(el.style.getPropertyValue('--fd')) || 12;
-    var fdel = parseFloat(el.style.getPropertyValue('--fdel')) || 0;
-    var fx = parseFloat(el.style.getPropertyValue('--fx')) || 12;
-    items.push({el: el, dur: fd * 0.55, delay: fdel, fx: fx});
-  }
-  function lerp(a, b, u){ return a + (b - a) * u; }
-  function tick(){
+  function keepRising(){
     if(!document.body.contains(entry)) return;
-    var t = performance.now() / 1000;
-    var H = window.innerHeight || 800;
-    for(var i=0;i<items.length;i++){
-      var it = items[i];
-      var p = ((t - it.delay) % it.dur) / it.dur;
-      if(p < 0) p += 1;
-      var x, rot, sc, u;
-      if(p < 0.5){ u = p / 0.5; x = lerp(0, -0.8 * it.fx, u); rot = lerp(-8, 5, u); sc = lerp(0.95, 1.02, u); }
-      else { u = (p - 0.5) / 0.5; x = lerp(-0.8 * it.fx, it.fx, u); rot = lerp(5, 14, u); sc = lerp(1.02, 1.1, u); }
-      var op = p < 0.07 ? p / 0.07 : (p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1);
-      it.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + (-1.14 * H * p).toFixed(1) + 'px,0) rotate(' + rot.toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')';
-      it.el.style.opacity = op.toFixed(2);
+    for(var i=0;i<spans.length;i++){
+      spans[i].style.animationPlayState = 'running';
     }
   }
-  tick();
-  setInterval(tick, 80);
+  keepRising();
+  setInterval(keepRising, 1000);
 })();
 /* --- Stars at three depths, drawn with delta timing so they drift at
        the same real-world speed at 60 Hz and 120 Hz. Work per frame is
