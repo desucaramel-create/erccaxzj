@@ -802,6 +802,56 @@
     }
   }
 
+  /* ================= "loveu" written in the flowers =================
+     The word sits across the middle of the flower head in screen
+     space — like the bow, it stays facing the viewer while the
+     bouquet spins behind it. Each letter is a small 5x7 pixel glyph
+     filled with the letter itself, and a glyph cell only lands where
+     a bouquet character already sits; the cell's colour is left
+     exactly as the renderer painted it, so every letter wears the
+     colour of the flower character it replaced and the word reads
+     as part of the bouquet, not pasted on top of it. */
+  var LOVE_GLYPHS = {
+    l: ['.##..', '.##..', '.##..', '.##..', '.##..', '.##..', '.###.'],
+    o: ['.....', '.###.', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    v: ['.....', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+    e: ['.....', '.###.', '#...#', '#####', '#....', '#...#', '.###.'],
+    u: ['.....', '#...#', '#...#', '#...#', '#...#', '#..##', '.###.']
+  };
+  var LOVE_WORD = 'loveu';
+  function drawLoveWord(){
+    var cen = project(0, 0.50, 0);
+    var wordRows = clamp(Math.round(rows * 0.15), 7, 16);
+    /* glyph pixels are kept roughly square on screen (a cell is
+       about twice as tall as it is wide), and the word never grows
+       wider than the flower head itself */
+    var wordCols = Math.round(wordRows * (29 / 7) * (cellH / cellW));
+    var maxW = Math.floor(cols * 0.74);
+    if(wordCols > maxW) wordCols = maxW;
+    if(wordCols < 20) return;
+    var r0 = Math.round(cen[1] - wordRows / 2);
+    var c0 = Math.round(cen[0] - wordCols / 2);
+    for(var r = 0; r < wordRows; r++){
+      var row = r0 + r;
+      if(row < 0 || row >= rows) continue;
+      var grow = Math.min(6, Math.floor(r / wordRows * 7));
+      for(var c = 0; c < wordCols; c++){
+        var col = c0 + c;
+        if(col < 0 || col >= cols) continue;
+        var gx = Math.floor(c / wordCols * 29);
+        var li = Math.floor(gx / 6);
+        if(li >= LOVE_WORD.length) continue;
+        var gc = gx - li * 6;
+        if(gc > 4) continue; /* the one-cell gap between letters */
+        var letter = LOVE_WORD.charAt(li);
+        if(LOVE_GLYPHS[letter][grow].charAt(gc) !== '#') continue;
+        var idx = row * cols + col;
+        if(chars[idx] === 32) continue; /* empty air: not part of the bouquet */
+        chars[idx] = letter.charCodeAt(0); /* colour untouched on purpose */
+      }
+    }
+  }
+
   /* falling hearts and drifting petals (screen space, like the
      program). Each one is a pure function of the wall-clock scene
      time t — phase + speed * t — so its position is always right
@@ -852,6 +902,10 @@
       drawPoints(scene.bowPts);
       cam.ca = saveCa; cam.sa = saveSa;
     }
+
+    /* "loveu" spelled out of the bouquet's own characters, across
+       the middle of the flowers, in the colours they already wear */
+    drawLoveWord();
 
     /* falling hearts and drifting petals, drawn LAST in screen space
        (z forced to the front) so they travel visibly down across the
