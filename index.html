@@ -67,29 +67,15 @@
   <!-- ================= HEADLINE ================= -->
   <h1 class="headline">who knew being bored could have such a romantic output?</h1>
 
-  <!-- ================= 3D SCENE: the bouquet alone, center stage,
-       complete from the first frame; only the camera drifts ================= -->
-  <div class="scene-viewport" id="sceneViewport">
-    <span class="scene-sparkle" data-depth="0.3" style="left:6%;top:12%;font-size:11px;color:#ffffff;--sd:3.8s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="0.9" style="left:16%;top:68%;font-size:17px;color:#f9a8c9;--sd:2.9s;--sdel:-1s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="0.55" style="left:44%;top:7%;font-size:13px;color:#ffffff;--sd:4.4s;--sdel:-2s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="1" style="left:63%;top:82%;font-size:19px;color:#f472b6;--sd:3.1s;--sdel:-.6s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="0.4" style="left:82%;top:16%;font-size:12px;color:#c4b0f5;--sd:3.6s;--sdel:-1.7s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="0.75" style="left:93%;top:58%;font-size:15px;color:#ffffff;--sd:4s;--sdel:-2.6s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="0.25" style="left:30%;top:88%;font-size:10px;color:#f9a8c9;--sd:4.8s;--sdel:-.9s" aria-hidden="true">✦</span>
-    <span class="scene-sparkle" data-depth="0.65" style="left:52%;top:38%;font-size:12px;color:#ffffff;--sd:3.3s;--sdel:-2.2s" aria-hidden="true">✦</span>
-    <div class="scene-tilt" id="sceneTilt">
-      <div class="bouquet-side" id="bouquetSide">
-        <div class="bouquet-glow" aria-hidden="true"></div>
-        <div class="bouquet-shadow" aria-hidden="true"></div>
-        <pre class="bouquet-ghost g2" aria-hidden="true"></pre>
-        <pre class="bouquet-ghost g1" aria-hidden="true"></pre>
-        <pre id="bouquet" role="img" aria-label="A bouquet of flowers drawn from tiny colorful characters"></pre>
-      </div>
-    </div>
+  <!-- ================= THE BOUQUET: bouqet.py v2 by Red Ivan Clay,
+       ported to the browser — blooms one by one, then spins ================= -->
+  <div class="bouquet-stage" id="bouquetStage">
+    <canvas id="bouquetCanvas" role="img" tabindex="0" aria-label="A bouquet of flowers drawn from tiny colorful characters. The flowers bloom one by one, then the bouquet spins slowly. Tap to pause or resume the spin."></canvas>
+    <p class="spin-hint" id="spinHint" aria-hidden="true">tap the bouquet to pause the spin</p>
   </div>
 
-  <p class="quote">If I had a single flower for every time I think about you, I could walk forever in my garden.</p>
+  <p class="quote"><span id="typedQuote">If I had a single flower for every time I think about you, I could walk forever in my garden.</span></p>
+  <p class="credit">bouquet in code by <a href="https://github.com/snappytappyy/probable-waffle" target="_blank" rel="noopener">Red Ivan Clay</a> · bouqet.py v2</p>
 
   <!-- ================= KEEPSAKES (quiet, below the quote) ================= -->
   <!-- (keepsakes: photo, song, letter — no code anywhere on this page) -->
