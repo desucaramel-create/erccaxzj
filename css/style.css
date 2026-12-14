@@ -146,12 +146,10 @@
   .letter-modal-card p{line-height:1.78;font-size:16px;font-weight:500;margin:0 0 13px;color:#4a3a35;hanging-punctuation:first}
   .letter-modal-card .sign{font-family:var(--font-hand);font-weight:700;font-size:27px;color:#b45a7d;text-align:right;margin-top:8px}
 
-  @media (prefers-reduced-motion: reduce){
-    .entry-tap,.playing-label .pulse,.entry-emojis span{animation:none !important}
-    .entry-emojis span{opacity:.95 !important;bottom:auto}
-    .entry-emojis span:nth-child(3n+1){top:12%}
-    .entry-emojis span:nth-child(3n+2){top:44%}
-    .entry-emojis span:nth-child(3n){top:74%}
-    .modal,.modal-card,.entry,.polaroid-frame,.small-tap{transition:none}
-    html{scroll-behavior:auto}
-  }
+  /* No prefers-reduced-motion freeze on this page, on purpose: the
+     owner wants the bouquet, the typing, the emojis and the particles
+     to move for everyone who opens it. An earlier version honored
+     that setting here and in the scripts, and on any browser that
+     reported it the whole page froze into one still frame — bouquet
+     stuck at one angle, message shown complete, emojis pinned in
+     rows. So nothing below or in the scripts switches motion off. */
