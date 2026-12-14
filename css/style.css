@@ -47,8 +47,10 @@
   /* floating love emojis on the entry screen only: soft, dreamy, looping upward */
   .entry{overflow:hidden}
   .entry-emojis{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-  .entry-emojis span{position:absolute;bottom:-52px;line-height:1;opacity:0;filter:drop-shadow(0 4px 12px rgba(255,93,162,.35));animation:floatUp var(--fd,12s) linear infinite;animation-delay:var(--fdel,0s);will-change:transform,opacity}
-  @keyframes floatUp{0%{transform:translate3d(0,0,0) rotate(-8deg) scale(.9);opacity:0}10%{opacity:.85}78%{opacity:.6}100%{transform:translate3d(var(--fx,12px),-104svh,0) rotate(12deg) scale(1.06);opacity:0}}
+  .entry-emojis span{position:absolute;bottom:-64px;line-height:1;opacity:0;color:#ff5da2;
+    filter:drop-shadow(0 6px 16px rgba(255,45,149,.55)) drop-shadow(0 0 22px rgba(255,93,162,.35));
+    animation:floatUp var(--fd,12s) linear infinite;animation-delay:var(--fdel,0s);animation-fill-mode:both;will-change:transform,opacity}
+  @keyframes floatUp{0%{transform:translate3d(0,0,0) rotate(-8deg) scale(.95);opacity:0}7%{opacity:1}82%{opacity:1}100%{transform:translate3d(var(--fx,12px),-108svh,0) rotate(12deg) scale(1.08);opacity:0}}
   @keyframes tapPulse{0%,100%{opacity:.45}50%{opacity:1}}
 
   /* ============ MAIN SCENE ============ */
@@ -200,6 +202,10 @@
 
   @media (prefers-reduced-motion: reduce){
     #bouquet .ch,.entry-tap,.playing-label .pulse,.entry-emojis span,.bouquet-glow,.bouquet-side::after,.scene-sparkle{animation:none !important}
+    .entry-emojis span{opacity:.95 !important;bottom:auto}
+    .entry-emojis span:nth-child(3n+1){top:12%}
+    .entry-emojis span:nth-child(3n+2){top:44%}
+    .entry-emojis span:nth-child(3n){top:74%}
     #bouquet .b-row{opacity:1 !important;transform:none !important}
     .modal,.modal-card,.entry,.polaroid-frame,.small-tap,#bouquet .b-row{transition:none}
     html{scroll-behavior:auto}
