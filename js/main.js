@@ -881,25 +881,62 @@
   /* solid-fill the dome's interior: repeated sweeps (alternating
      direction so the fill spreads from every side) copy a solid
      flower character + colour from any filled neighbour into each
-     empty cell inside 0.95 of the ellipse, down to just below the
-     dome's centre where the wrap cone takes over. Runs only once
-     the bloom has finished (the caller gates on t), and stops as
-     soon as a sweep fills nothing. */
+     empty cell inside the ellipse, down to just below the dome's
+     centre where the wrap cone takes over. Runs only once the
+     bloom has finished (the caller gates on t), and stops as soon
+     as a sweep fills nothing.
+     TWO fixes over the earlier version, both aimed at the crown:
+       1. The fill region is the WHOLE ellipse (0.99), top rows
+          included. The old 0.95 limit could never fill the crown:
+          in the top rows dyN alone is already past -0.97, so
+          dyN*dyN exceeded 0.95 for every column and the entire
+          top arc was excluded; the rows below it filled only in
+          the middle. The dome's own sparse top rows — a scatter
+          of %, # and + with dotted lavender stacks among them —
+          were inside the ellipse the whole time, which is why
+          erasing the sky above the dome never touched them.
+       2. A solidify pass runs first over the dome's upper half:
+          bouquet cells there often carry the faintest shade
+          characters ('.', ':', ';', '-', '=' and the petal specks)
+          because the top discs are seen almost edge-on and dim,
+          so even a gap-free row reads as dotted scatter. Those
+          cells are rewritten as solid flower characters ('%' or
+          '*') in the SAME colour, so the cap reads as packed
+          flowers and the top edge is one solid rounded arc. */
   function fillDome(){
     var g = domeGeom();
+    var row, col, idx, dyN, dxN, ch0;
+    for(row = 0; row < rows; row++){
+      dyN = (row + 0.5 - g.fy) / g.ry;
+      if(dyN < -1.0 || dyN > -0.10) continue;
+      for(col = 0; col < cols; col++){
+        idx = row * cols + col;
+        ch0 = chars[idx];
+        if(ch0 === 32 || zbuf[idx] < -10) continue;
+        dxN = (col + 0.5 - g.fx) / g.rx;
+        if(dxN * dxN + dyN * dyN > 1.0) continue;
+        if(ch0 === 46 || ch0 === 58 || ch0 === 59 || ch0 === 45 || ch0 === 61 ||
+           ch0 === 44 || ch0 === 39 || ch0 === 96 || ch0 === 183){
+          chars[idx] = ((row * 7 + col * 13) % 3 === 0) ? 42 : 37; /* '*' or '%' */
+        }
+      }
+    }
     for(var pass = 0; pass < 30; pass++){
       var changed = false;
       var rev = (pass % 2) === 1;
       for(var ri = 0; ri < rows; ri++){
-        var row = rev ? rows - 1 - ri : ri;
-        var dyN = (row + 0.5 - g.fy) / g.ry;
-        if(dyN < -1.02 || dyN > 0.30) continue;
+        row = rev ? rows - 1 - ri : ri;
+        dyN = (row + 0.5 - g.fy) / g.ry;
+        if(dyN < -1.0 || dyN > 0.30) continue;
         for(var ci = 0; ci < cols; ci++){
-          var col = rev ? cols - 1 - ci : ci;
-          var idx = row * cols + col;
-          if(chars[idx] !== 32) continue;
-          var dxN = (col + 0.5 - g.fx) / g.rx;
-          if(dxN * dxN + dyN * dyN > 0.95) continue;
+          col = rev ? cols - 1 - ci : ci;
+          idx = row * cols + col;
+          /* fillable: an empty cell, or a sky star (z far below
+             zero) showing through the dome — a flower belongs
+             there, not a star */
+          if(chars[idx] !== 32 && zbuf[idx] > -10) continue;
+          dxN = (col + 0.5 - g.fx) / g.rx;
+          if(dxN * dxN + dyN * dyN > 0.99) continue;
           var nb = -1;
           if(col > 0 && chars[idx - 1] !== 32 && zbuf[idx - 1] > -10) nb = idx - 1;
           else if(col < cols - 1 && chars[idx + 1] !== 32 && zbuf[idx + 1] > -10) nb = idx + 1;
@@ -907,8 +944,10 @@
           else if(row < rows - 1 && chars[idx + cols] !== 32 && zbuf[idx + cols] > -10) nb = idx + cols;
           if(nb < 0) continue;
           var nch = chars[nb];
-          chars[idx] = (nch === 46 || nch === 58 || nch === 45 || nch === 61 || nch === 43 ||
-                        nch === 42 || nch === 37 || nch === 64 || nch === 35) ? nch : 37;
+          /* the fill itself is solid too: a faint neighbour's
+             character is upgraded to '%' (its colour is kept), so
+             a filled cell never reads as another faint dot */
+          chars[idx] = (nch === 43 || nch === 42 || nch === 37 || nch === 64 || nch === 35) ? nch : 37;
           colors[idx] = colors[nb];
           zbuf[idx] = zbuf[nb];
           changed = true;
@@ -1202,34 +1241,64 @@
     return { cols: nCols, rows: nRows, scale: sc, cellW: cW, cellH: cH,
              fontPx: fPx, cssH: Math.round(nRows * cH) };
   }
+  var lastFitSig = '';
+  function fitSig(fsFb){
+    return (window.innerWidth || 0) + '|' + (window.innerHeight || 0) + '|' +
+           detailLevel + '|' + (fsFb ? 1 : 0) + '|' + perfLevel;
+  }
   function fit(){
     /* start from the full stage width every time: a width cap set
        by an earlier fit must not feed back into the next one and
        shrink the bouquet a little more on every resize */
     canvas.style.width = '';
-    var w = canvas.clientWidth || (stage.clientWidth - 12);
-    if(!w || w < 40) return;
+    var wAvail = canvas.clientWidth || (stage.clientWidth - 12);
+    if(!wAvail || wAvail < 40) return;
+    var fsFb = false;
+    try{ fsFb = document.documentElement.classList.contains('fs-fallback'); }catch(e){}
+    /* in the fullscreen fallback the stage spans the whole screen:
+       size the bouquet from its NORMAL stage width (780 at most)
+       and centre it, so fullscreen shows the same dome as normal
+       view instead of a grid stretched across the full width */
+    var w = fsFb ? Math.min(wAvail, 780) : wAvail;
     var s = sizeFor(w);
     /* keep the WHOLE bouquet in view at every detail level: the
-       canvas height grows with the stage width, so on a wide but
-       short screen (desktop, landscape) the bouquet alone was
-       taller than the viewport and its dome scrolled off the top.
-       When the grid would come out taller than the room left
-       under the headline (viewport minus ~300px for the headline,
-       the controls and the quote), narrow the canvas until it
-       fits — the bouquet renders a little smaller, complete. */
-    var maxH = Math.max(260, (window.innerHeight || 800) - 300);
+       room for the canvas is MEASURED, not guessed — the canvas's
+       own distance from the top of the page (page padding, the
+       headline at its real wrapped height, the stage's margin and
+       padding), plus everything that must stay visible under it
+       (stage padding, the spin hint, the control bar). The old
+       fixed "viewport minus 300px" guess overflowed at 4K and 8K
+       whenever the headline wrapped taller, or the viewport was
+       shorter, than the guess assumed: the canvas fit its budget
+       on paper while the cone tip still landed below the fold. */
+    var topY = 30;
+    if(!fsFb){
+      topY = 0;
+      var elY = canvas;
+      while(elY){ topY += elY.offsetTop || 0; elY = elY.offsetParent; }
+      /* before the tap that opens the page, the full-screen entry
+         sits above the page in the flow: discount it, so the first
+         fits already size for the opened page */
+      var entryEl = document.getElementById('entryScreen');
+      if(entryEl) topY -= entryEl.offsetHeight || 0;
+      if(topY < 0) topY = 0;
+    }
+    var bottomRoom = 30;
+    if(hintEl) bottomRoom += (hintEl.offsetHeight || 14) + 10;
+    var barEl = stage.nextElementSibling;
+    if(barEl) bottomRoom += (barEl.offsetHeight || 46) + 18;
+    var maxH = Math.max(240, (window.innerHeight || 800) - topY - bottomRoom - 8);
     if(s.cssH > maxH){
       /* shrink in steps: the column count is discrete, so one
          proportional step can land a few percent over the cap */
       var w2 = w;
-      for(var tries = 0; tries < 4 && s.cssH > maxH && w2 > 200; tries++){
-        w2 = Math.max(200, Math.floor(w2 * maxH / s.cssH * 0.97));
+      for(var tries = 0; tries < 6 && s.cssH > maxH && w2 > 160; tries++){
+        w2 = Math.max(160, Math.floor(w2 * maxH / s.cssH * 0.97));
         s = sizeFor(w2);
       }
-      canvas.style.width = w2 + 'px';
       w = w2;
     }
+    if(w < wAvail) canvas.style.width = w + 'px';
     cols = s.cols; rows = s.rows; scale = s.scale;
     cellW = s.cellW; cellH = s.cellH; fontPx = s.fontPx;
     cssW = w; cssH = s.cssH;
@@ -1244,13 +1313,23 @@
     zbuf = new Float32Array(cols * rows);
     var K = Math.round(clamp(clamp(scale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
+    lastFitSig = fitSig(fsFb);
   }
   /* never let an early sizing hiccup kill the whole engine: if this
      first fit fails, __startScene is still defined below and the run
      loop keeps retrying fit() until the scene exists */
   try{ fit(); }catch(e){}
   var resizeQueued = false;
+  var lastInnerH = window.innerHeight || 0;
   window.addEventListener('resize', function(){
+    /* a fullscreen enter/exit changes the viewport height in one
+       jump: refit NOW, synchronously. A fit deferred to an
+       animation frame that a throttled (or screenshot) browser
+       delivers late — or never — left the pre-fullscreen grid
+       stretched by CSS across the new screen, dome shape gone,
+       until some later event happened to refit. */
+    var ih = window.innerHeight || 0;
+    if(Math.abs(ih - lastInnerH) > 40){ lastInnerH = ih; try{ fit(); }catch(e){} }
     if(resizeQueued) return;
     resizeQueued = true;
     requestAnimationFrame(function(){ resizeQueued = false; fit(); });
@@ -1373,6 +1452,13 @@
     try{ fit(); }catch(e){}
     if(started && !reduceMotion) step(performance.now());
   };
+  /* synchronous refit, for callers that change the layout in ways
+     no resize event reports promptly (the fullscreen fallback
+     class, the entry screen being removed) */
+  window.__refit = function(){
+    try{ fit(); }catch(e){}
+    if(started && !reduceMotion) step(performance.now());
+  };
   window.__replayScene = function(){
     var now = performance.now();
     if(!started) startLoop();
@@ -1399,6 +1485,13 @@
   setInterval(function(){
     if(!started || reduceMotion) return;
     var now = performance.now();
+    /* if the viewport or the fullscreen-fallback state changed
+       without a fit ever landing (every refit path above rides on
+       animation frames or observers a stalled browser may not
+       deliver), refit from this plain timer instead */
+    var fsFbNow = false;
+    try{ fsFbNow = document.documentElement.classList.contains('fs-fallback'); }catch(e){}
+    if(fitSig(fsFbNow) !== lastFitSig){ try{ fit(); }catch(e){} }
     if(now - lastFrameAt > 120) step(now);
   }, 200);
   /* coming back to the tab: repaint at once with the current
@@ -1505,11 +1598,24 @@
     }
     setFsLabel(real || fsFallback);
   }
+  /* after any fullscreen change, refit the bouquet grid for the
+     new viewport — immediately, and again as the transition
+     settles. The engine's own resize handling defers to animation
+     frames, which a throttled browser may deliver late; without a
+     synchronous refit the canvas keeps its old grid while CSS
+     stretches it across the new screen and the dome smears into a
+     sparse field. __refit is the engine's synchronous hook. */
+  function refitSoon(){
+    try{ if(window.__refit) window.__refit(); }catch(e){}
+    setTimeout(function(){ try{ if(window.__refit) window.__refit(); }catch(e){} }, 150);
+    setTimeout(function(){ try{ if(window.__refit) window.__refit(); }catch(e){} }, 450);
+  }
   function setFsFallback(on){
     fsFallback = on;
     fsPending = false;
     document.documentElement.classList.toggle('fs-fallback', on);
     try{ window.dispatchEvent(new Event('resize')); }catch(e){}
+    refitSoon();
     if(on) setFsLabel(true);
     else setFsLabel(!!fsElement());
   }
@@ -1570,10 +1676,10 @@
       }, 350);
     }
   }
-  document.addEventListener('fullscreenchange', function(){ fsPending = false; syncFs(); });
-  document.addEventListener('webkitfullscreenchange', function(){ fsPending = false; syncFs(); });
-  document.addEventListener('mozfullscreenchange', function(){ fsPending = false; syncFs(); });
-  document.addEventListener('MSFullscreenChange', function(){ fsPending = false; syncFs(); });
+  document.addEventListener('fullscreenchange', function(){ fsPending = false; syncFs(); refitSoon(); });
+  document.addEventListener('webkitfullscreenchange', function(){ fsPending = false; syncFs(); refitSoon(); });
+  document.addEventListener('mozfullscreenchange', function(){ fsPending = false; syncFs(); refitSoon(); });
+  document.addEventListener('MSFullscreenChange', function(){ fsPending = false; syncFs(); refitSoon(); });
   document.addEventListener('fullscreenerror', function(){ enterFsFallback(); });
   document.addEventListener('webkitfullscreenerror', function(){ enterFsFallback(); });
   document.addEventListener('mozfullscreenerror', function(){ enterFsFallback(); });
@@ -1670,36 +1776,64 @@
   /* ---------- wiring: direct listeners, plus a delegated backup.
        A directly handled tap is marked on the event so the backup
        never double-fires a toggle. ---------- */
-  /* tapping a control must never move the page: on phones the tap
-     focuses the button and the browser scrolls it into view, and a
-     detail change re-fits the canvas — either one left the page
-     drifted down with the dome's top cut off. So the scroll
-     position is noted when a control is pressed and put back
-     right after the tap has been handled. */
-  var ctlScrollY = null;
+  /* tapping a control must never move the page. The earlier fix —
+     note scrollY on press, scroll back once ~90 ms after the
+     click — lost live, for three reasons: the page scrolls
+     SMOOTHLY, so the browser's focus-scroll was still animating
+     when the restore checked (within 2px of the start, it did
+     nothing) and only finished after the restore window closed;
+     a detail refit landing a frame later could shift the page
+     again, after the restore was done; and one animated scrollTo
+     cannot win against another in-flight animation. So now a
+     GUARD runs from the press until ~900 ms after the click:
+     every 40 ms it puts scrollY back where it was, instantly,
+     with smooth scrolling suspended for that one jump, so any
+     focus-scroll, refit shift or fullscreen layout change that
+     lands inside the window is undone within a frame or two and
+     the bouquet never leaves the viewport. A real scroll gesture
+     (wheel or touch drag) ends the guard at once, so the page is
+     never fought when the reader actually wants to move. */
+  var guardY = null, guardUntil = 0, guardTimer = null;
+  function guardTick(){
+    if(guardY === null || performance.now() > guardUntil){
+      if(guardTimer){ clearInterval(guardTimer); guardTimer = null; }
+      return;
+    }
+    if(Math.abs(window.scrollY - guardY) > 1){
+      var de = document.documentElement;
+      var prev = de.style.scrollBehavior;
+      de.style.scrollBehavior = 'auto';
+      window.scrollTo(0, guardY);
+      de.style.scrollBehavior = prev;
+    }
+  }
+  function startGuard(fromPress){
+    var now = performance.now();
+    if(fromPress || guardY === null || now > guardUntil) guardY = window.scrollY;
+    guardUntil = now + 900;
+    if(!guardTimer) guardTimer = setInterval(guardTick, 40);
+    guardTick();
+  }
+  function endGuard(){ guardUntil = 0; }
+  document.addEventListener('wheel', endGuard, {passive:true});
+  document.addEventListener('touchmove', endGuard, {passive:true});
   document.addEventListener('pointerdown', function(e){
     var t = e.target;
     while(t && t !== document){
       if(t.id === 'detailBtn' || t.id === 'snowBtn' || t.id === 'replayBtn' || t.id === 'fsBtn'){
-        ctlScrollY = window.scrollY;
+        startGuard(true);
         return;
       }
       t = t.parentNode;
     }
   }, {passive:true, capture:true});
-  function restoreCtlScroll(){
-    if(ctlScrollY === null) return;
-    var y = ctlScrollY;
-    if(Math.abs(window.scrollY - y) <= 2) return;
-    requestAnimationFrame(function(){ window.scrollTo(0, y); });
-    setTimeout(function(){ window.scrollTo(0, y); }, 90);
-  }
   function wire(btn, fn){
     if(!btn) return;
     btn.addEventListener('click', function(e){
       if(e) e.__ctlHandled = true;
+      startGuard(false);
       fn();
-      restoreCtlScroll();
+      startGuard(false);
     });
   }
   wire(detailBtn, cycleDetail);
@@ -1710,10 +1844,10 @@
     if(e.__ctlHandled) return;
     var t = e.target;
     while(t && t !== document){
-      if(t.id === 'detailBtn'){ cycleDetail(); restoreCtlScroll(); return; }
-      if(t.id === 'snowBtn'){ toggleSnow(); restoreCtlScroll(); return; }
-      if(t.id === 'replayBtn'){ doReplay(); restoreCtlScroll(); return; }
-      if(t.id === 'fsBtn'){ toggleFs(); restoreCtlScroll(); return; }
+      if(t.id === 'detailBtn'){ startGuard(false); cycleDetail(); startGuard(false); return; }
+      if(t.id === 'snowBtn'){ startGuard(false); toggleSnow(); startGuard(false); return; }
+      if(t.id === 'replayBtn'){ startGuard(false); doReplay(); startGuard(false); return; }
+      if(t.id === 'fsBtn'){ startGuard(false); toggleFs(); startGuard(false); return; }
       t = t.parentNode;
     }
   });
@@ -1997,6 +2131,10 @@
     entry.setAttribute('aria-hidden','true');
     entry.style.display = 'none';
     if(entry.parentNode) entry.parentNode.removeChild(entry);
+    /* the bouquet's fit measures its distance from the top of the
+       page, which just dropped by the entry's full screen height:
+       refit now so the grid is sized for the opened page */
+    try{ if(window.__refit) window.__refit(); }catch(err){}
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     if(document.body) document.body.scrollTop = 0;
