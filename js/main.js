@@ -824,20 +824,29 @@
      bouquet part is drawn and before anything else is painted.
      domeGeom gives the dome's ellipse on screen (centre + radii);
      it is the same at every spin angle because the spin is around
-     the vertical axis. enforceSilhouette then:
-       - ERASES every bouquet cell outside that ellipse (and, below
-         the centre, outside the wrap cone's trapezoid): lavender
-         tips, eucalyptus and leaf points, edge-on flower discs,
-         baby's breath, sparkles — whatever the spin swings past
-         the dome's edge is clipped, so nothing can streak above
-         or beside the dome, ever.
-       - FILLS pinholes inside the dome (once the bloom finished)
-         with a neighbouring flower's character and colour, so a
-         sparse side rotating to the front cannot make the dome
-         read lopsided or hollow: the silhouette stays a full,
-         clean dome through the whole spin.
+     the vertical axis. Two passes keep the outline clean:
+       - enforceSilhouette ERASES every bouquet cell outside that
+         ellipse (and, below the centre, outside the wrap cone's
+         trapezoid): lavender tips, eucalyptus and leaf points,
+         edge-on flower discs, baby's breath, sparkles — whatever
+         the spin swings past the dome's edge is clipped.
+       - fillDome then FILLS every empty cell inside the ellipse
+         (once the bloom has finished) with a neighbouring flower's
+         character and colour, spreading from all four neighbours
+         over repeated passes until the interior is solid. This is
+         the pass that actually killed the streaks: the old ellipse
+         (radius 0.92) was much larger than the flower dome at the
+         top, so the cap rows held only a lavender sprig and one
+         small flower — thin dotted trails standing ABOVE the dense
+         dome, inside the ellipse where no erase could reach them.
+         The ellipse is tighter now (0.88) and the cap is filled
+         solid, so the top of the dome is the ellipse's own round
+         arc, with no trails above the dense flowers, ever.
      Background stars (z far below zero) are exempt: they are sky,
-     not bouquet. */
+     not bouquet. A third pass, cleanSky, runs at the very end of
+     the frame (after the falling hearts and petals are plotted)
+     and erases anything that is not a sky star or a falling heart
+     from the rows above the dome's top edge. */
   function domeGeom(){
     var xrC = CEN[0] * cam.ca - CEN[2] * cam.sa;
     var zrC = CEN[0] * cam.sa + CEN[2] * cam.ca;
@@ -846,11 +855,10 @@
     var ztC = ypC * cam.st + zrC * cam.ct;
     var fC = CAM_DIST / (CAM_DIST - ztC);
     return { fx: cam.cx + xrC * fC * cam.sxs, fy: cam.cy - ytC * fC * scale,
-             rx: 0.92 * fC * cam.sxs, ry: 0.92 * fC * scale };
+             rx: 0.88 * fC * cam.sxs, ry: 0.88 * fC * scale };
   }
   function enforceSilhouette(t){
     var g = domeGeom();
-    var fillOn = t > 1.5; /* only once the bloom has finished */
     for(var row = 0; row < rows; row++){
       var dyN = (row + 0.5 - g.fy) / g.ry;
       var ell = Math.abs(dyN) < 1 ? g.rx * Math.sqrt(1 - dyN * dyN) : 0;
@@ -862,28 +870,7 @@
       var half = Math.max(ell, cone);
       for(var col = 0; col < cols; col++){
         var idx = row * cols + col;
-        if(chars[idx] === 32){
-          if(!fillOn) continue;
-          if(dyN < -0.98 || dyN > 0.30) continue;
-          var dxN = (col + 0.5 - g.fx) / g.rx;
-          if(dxN * dxN + dyN * dyN > 0.96) continue;
-          var nb = -1, d;
-          for(d = 1; d <= 14 && nb < 0; d++){
-            if(col - d >= 0 && chars[idx - d] !== 32 && zbuf[idx - d] > -10) nb = idx - d;
-            else if(col + d < cols && chars[idx + d] !== 32 && zbuf[idx + d] > -10) nb = idx + d;
-          }
-          for(d = 1; d <= 2 && nb < 0; d++){
-            if(row - d >= 0 && chars[idx - d * cols] !== 32 && zbuf[idx - d * cols] > -10) nb = idx - d * cols;
-            else if(row + d < rows && chars[idx + d * cols] !== 32 && zbuf[idx + d * cols] > -10) nb = idx + d * cols;
-          }
-          if(nb < 0) continue;
-          var nch = chars[nb];
-          chars[idx] = (nch === 46 || nch === 58 || nch === 45 || nch === 61 || nch === 43 ||
-                        nch === 42 || nch === 37 || nch === 64 || nch === 35) ? nch : 37;
-          colors[idx] = colors[nb];
-          zbuf[idx] = zbuf[nb];
-          continue;
-        }
+        if(chars[idx] === 32) continue;
         if(zbuf[idx] < -10) continue; /* a background star: not bouquet */
         if(Math.abs(col + 0.5 - g.fx) > half + 0.6){
           chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
@@ -891,93 +878,72 @@
       }
     }
   }
-
-  /* ================= "loveu" written in the flowers =================
-     The word sits across the middle of the flower head in screen
-     space — like the bow, it stays facing the viewer while the
-     bouquet spins behind it. It is drawn LAST of all (after the
-     flowers, the silhouette pass, the baby's breath, the sparkles
-     and even the falling hearts and petals), so nothing can ever
-     cover it. The letters are big bold 5x7 glyphs drawn as solid
-     blocks — a character the flowers themselves never use, so the
-     letter shapes cannot dissolve into the bouquet's dotted
-     texture the way a shared character did — in bright shades of
-     the letters' own flower palettes. Inside the word's box the
-     bouquet behind the letters is dimmed to near-black, leaving
-     the solid bright letters standing out from it, so the word
-     reads at a glance, phone included. */
-  var LOVE_GLYPHS = {
-    l: ['##...', '##...', '##...', '##...', '##...', '##...', '#####'],
-    o: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-    v: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
-    e: ['#####', '##...', '##...', '####.', '##...', '##...', '#####'],
-    u: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.']
-  };
-  /* each letter wears one of the bouquet's own flower palettes:
-     rose red, sakura, sunflower, peach rose, aster */
-  var LOVE_PALS = [ROSE_RED, SAKURA_PAL, SUN_PETAL, ROSE_PEACH, ASTER];
-  var LOVE_WORD = 'loveu';
-  function drawLoveWord(){
+  /* solid-fill the dome's interior: repeated sweeps (alternating
+     direction so the fill spreads from every side) copy a solid
+     flower character + colour from any filled neighbour into each
+     empty cell inside 0.95 of the ellipse, down to just below the
+     dome's centre where the wrap cone takes over. Runs only once
+     the bloom has finished (the caller gates on t), and stops as
+     soon as a sweep fills nothing. */
+  function fillDome(){
     var g = domeGeom();
-    var cen = project(0, 0.36, 0);
-    var Hr = clamp(Math.round(rows * 0.38), 10, 20);
-    var Wc = Math.round(Hr * (29 / 7) * (cellH / cellW));
-    var maxW = Math.floor(cols * 0.94);
-    if(Wc > maxW) Wc = maxW;
-    var r0 = Math.round(cen[1] - Hr / 2);
-    /* never wider than the dome itself at the word's top edge, so
-       the outer letters never float in empty air off the bouquet */
-    var dyT = (r0 + 0.5 - g.fy) / g.ry;
-    var halfTop = g.rx * Math.sqrt(Math.max(0, 1 - dyT * dyT));
-    if(Wc > Math.floor(2 * halfTop * 0.97)) Wc = Math.floor(2 * halfTop * 0.97);
-    if(Wc < 22 || Hr < 7) return;
-    var c0 = Math.round(cen[0] - Wc / 2);
-    function glyphAt(r, c){
-      var gy = Math.floor(r / Hr * 7); if(gy > 6) gy = 6;
-      var gx = Math.floor(c / Wc * 29);
-      var li = Math.floor(gx / 6); if(li > 4) return -1;
-      var gc = gx - li * 6; if(gc > 4) return -1;
-      return LOVE_GLYPHS[LOVE_WORD.charAt(li)][gy].charAt(gc) === '#' ? li : -1;
-    }
-    var r, c, row, col, idx;
-    /* soft edge: dim the flowers in the one-cell ring just
-       outside the word's box, so the dimmed window behind the
-       letters does not cut into the bouquet with a hard edge */
-    for(r = -1; r <= Hr; r++){
-      row = r0 + r;
-      if(row < 0 || row >= rows) continue;
-      for(c = -1; c <= Wc; c++){
-        if(r >= 0 && r < Hr && c >= 0 && c < Wc) continue; /* the box itself is handled below */
-        col = c0 + c;
-        if(col < 0 || col >= cols) continue;
-        idx = row * cols + col;
-        if(chars[idx] !== 32) colors[idx] = 235;
+    for(var pass = 0; pass < 30; pass++){
+      var changed = false;
+      var rev = (pass % 2) === 1;
+      for(var ri = 0; ri < rows; ri++){
+        var row = rev ? rows - 1 - ri : ri;
+        var dyN = (row + 0.5 - g.fy) / g.ry;
+        if(dyN < -1.02 || dyN > 0.30) continue;
+        for(var ci = 0; ci < cols; ci++){
+          var col = rev ? cols - 1 - ci : ci;
+          var idx = row * cols + col;
+          if(chars[idx] !== 32) continue;
+          var dxN = (col + 0.5 - g.fx) / g.rx;
+          if(dxN * dxN + dyN * dyN > 0.95) continue;
+          var nb = -1;
+          if(col > 0 && chars[idx - 1] !== 32 && zbuf[idx - 1] > -10) nb = idx - 1;
+          else if(col < cols - 1 && chars[idx + 1] !== 32 && zbuf[idx + 1] > -10) nb = idx + 1;
+          else if(row > 0 && chars[idx - cols] !== 32 && zbuf[idx - cols] > -10) nb = idx - cols;
+          else if(row < rows - 1 && chars[idx + cols] !== 32 && zbuf[idx + cols] > -10) nb = idx + cols;
+          if(nb < 0) continue;
+          var nch = chars[nb];
+          chars[idx] = (nch === 46 || nch === 58 || nch === 45 || nch === 61 || nch === 43 ||
+                        nch === 42 || nch === 37 || nch === 64 || nch === 35) ? nch : 37;
+          colors[idx] = colors[nb];
+          zbuf[idx] = zbuf[nb];
+          changed = true;
+        }
       }
+      if(!changed) break;
     }
-    /* the word itself: every glyph cell becomes a solid block in
-       a bright shade of that letter's flower palette, and every
-       other bouquet cell inside the box is dimmed to near-black,
-       so the block letters stand out solid against a quiet dark
-       backdrop and read instantly — no dependence on a flower
-       character happening to sit underneath, so the word can
-       never come out broken */
-    for(r = 0; r < Hr; r++){
-      row = r0 + r;
-      if(row < 0 || row >= rows) continue;
-      for(c = 0; c < Wc; c++){
-        col = c0 + c;
-        if(col < 0 || col >= cols) continue;
-        var dxN = (col + 0.5 - g.fx) / g.rx, dyN = (row + 0.5 - g.fy) / g.ry;
-        if(dxN * dxN + dyN * dyN > 1.04) continue; /* stay on the bouquet */
-        idx = row * cols + col;
-        var li = glyphAt(r, c);
-        if(li < 0){ if(chars[idx] !== 32) colors[idx] = 235; continue; }
-        var hv = ((r * 7 + c * 3 + li * 11) % 10) / 10;
-        chars[idx] = 9608; /* full block: a character the flowers never use */
-        colors[idx] = palAt(0.70 + 0.28 * hv, LOVE_PALS[li]);
+  }
+  /* last pass of the frame: above the dome's top edge there may be
+     sky stars and falling hearts, and nothing else — no petals, no
+     sparkles, no stray bouquet cell, whatever drew it or whenever
+     in the frame it was drawn */
+  function cleanSky(){
+    var g = domeGeom();
+    var topRow = Math.floor(g.fy - g.ry);
+    for(var row = 0; row < topRow; row++){
+      for(var col = 0; col < cols; col++){
+        var idx = row * cols + col;
+        var ch = chars[idx];
+        if(ch === 32) continue;
+        if(zbuf[idx] < -10) continue; /* a sky star */
+        if(ch === 9829) continue; /* a falling heart */
+        chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
       }
     }
   }
+
+  /* ================= "loveu" =================
+     The word is NOT drawn on this canvas any more: two canvas
+     versions of it (flower characters first, then solid block
+     glyphs drawn last) both dissolved into the bouquet's dotted
+     texture at phone size on the live page. It is HTML text now
+     (.love-word over the canvas, each letter in a flower colour),
+     which cannot be covered, dimmed or thinned by anything the
+     renderer does. */
 
   /* falling hearts and drifting petals (screen space, like the
      program). Each one is a pure function of the wall-clock scene
@@ -1062,10 +1028,12 @@
       }
     }
 
-    /* the dome silhouette: clip everything outside it and fill the
-       pinholes inside it, so the dome's edge stays clean and round
-       at every spin angle, with nothing streaking above it */
+    /* the dome silhouette: clip everything outside it, then fill
+       the interior solid (once the bloom has finished), so the
+       dome's edge stays clean and round at every spin angle and
+       no sparse trail can stand above the dense flowers */
     enforceSilhouette(t);
+    if(t > 1.5) fillDome();
 
     /* falling hearts and drifting petals, drawn in screen space
        (z forced to the front) so they travel visibly down across the
@@ -1085,9 +1053,10 @@
       plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
     }
 
-    /* "loveu" drawn LAST of all, over the finished bouquet, so no
-       flower, sparkle, heart or petal can ever cover a letter */
-    drawLoveWord();
+    /* the sky above the dome, cleaned LAST of all: only sky stars
+       and falling hearts may remain in the rows above the dome's
+       top edge — petals and anything else plotted up there go */
+    cleanSky();
 
     paint();
   }
@@ -1214,25 +1183,57 @@
   var perfLevel = 0;
   var PERF_DPR = [2, 1.5, 1.5, 1.25];
   var PERF_K = [1, 1, 0.82, 0.72];
+  /* the grid for a given canvas width: no oversized minimum
+     column clamp — the grid follows the width proportionally on
+     phones exactly as on desktop, so the bouquet takes the same
+     share of the screen everywhere. The grid is sized to the
+     bouquet itself, tilt included: the lavender tips reach ~1.06
+     scale-rows above the camera centre and the cut stem ends
+     ~0.78 below it, so the box ends about two rows under the
+     stems — no tall empty space. */
+  function sizeFor(w){
+    var dp = DETAIL_LEVELS[detailLevel];
+    var nCols = clamp(Math.round(w / dp.div), 40, dp.maxCols);
+    var cW = w / nCols;
+    var fPx = cW / fontAdvance;
+    var cH = fPx * 1.222;
+    var sc = Math.max(1, (nCols - 2) / 3.5);
+    var nRows = Math.ceil(1.84 * sc) + 4;
+    return { cols: nCols, rows: nRows, scale: sc, cellW: cW, cellH: cH,
+             fontPx: fPx, cssH: Math.round(nRows * cH) };
+  }
   function fit(){
+    /* start from the full stage width every time: a width cap set
+       by an earlier fit must not feed back into the next one and
+       shrink the bouquet a little more on every resize */
+    canvas.style.width = '';
     var w = canvas.clientWidth || (stage.clientWidth - 12);
     if(!w || w < 40) return;
+    var s = sizeFor(w);
+    /* keep the WHOLE bouquet in view at every detail level: the
+       canvas height grows with the stage width, so on a wide but
+       short screen (desktop, landscape) the bouquet alone was
+       taller than the viewport and its dome scrolled off the top.
+       When the grid would come out taller than the room left
+       under the headline (viewport minus ~300px for the headline,
+       the controls and the quote), narrow the canvas until it
+       fits — the bouquet renders a little smaller, complete. */
+    var maxH = Math.max(260, (window.innerHeight || 800) - 300);
+    if(s.cssH > maxH){
+      /* shrink in steps: the column count is discrete, so one
+         proportional step can land a few percent over the cap */
+      var w2 = w;
+      for(var tries = 0; tries < 4 && s.cssH > maxH && w2 > 200; tries++){
+        w2 = Math.max(200, Math.floor(w2 * maxH / s.cssH * 0.97));
+        s = sizeFor(w2);
+      }
+      canvas.style.width = w2 + 'px';
+      w = w2;
+    }
+    cols = s.cols; rows = s.rows; scale = s.scale;
+    cellW = s.cellW; cellH = s.cellH; fontPx = s.fontPx;
+    cssW = w; cssH = s.cssH;
     var dp = DETAIL_LEVELS[detailLevel];
-    /* no oversized minimum column clamp: the grid follows the
-       width proportionally on phones exactly as on desktop, so
-       the bouquet takes the same share of the screen everywhere */
-    var newCols = clamp(Math.round(w / dp.div), 40, dp.maxCols);
-    cellW = w / newCols;
-    fontPx = cellW / fontAdvance;
-    cellH = fontPx * 1.222;
-    var newScale = Math.max(1, (newCols - 2) / 3.5);
-    /* the grid is sized to the bouquet itself, tilt included: the
-       lavender tips reach ~1.06 scale-rows above the camera centre
-       and the cut stem ends ~0.78 below it, so the box ends about
-       two rows under the stems — no tall empty space */
-    var newRows = Math.ceil(1.84 * newScale) + 4;
-    cols = newCols; rows = newRows; scale = newScale;
-    cssW = w; cssH = Math.round(rows * cellH);
     var dpr = Math.min(window.devicePixelRatio || 1, PERF_DPR[perfLevel]);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
@@ -1241,7 +1242,7 @@
     chars = new Uint16Array(cols * rows);
     colors = new Uint16Array(cols * rows);
     zbuf = new Float32Array(cols * rows);
-    var K = Math.round(clamp(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
+    var K = Math.round(clamp(clamp(scale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
   }
   /* never let an early sizing hiccup kill the whole engine: if this
@@ -1669,11 +1670,36 @@
   /* ---------- wiring: direct listeners, plus a delegated backup.
        A directly handled tap is marked on the event so the backup
        never double-fires a toggle. ---------- */
+  /* tapping a control must never move the page: on phones the tap
+     focuses the button and the browser scrolls it into view, and a
+     detail change re-fits the canvas — either one left the page
+     drifted down with the dome's top cut off. So the scroll
+     position is noted when a control is pressed and put back
+     right after the tap has been handled. */
+  var ctlScrollY = null;
+  document.addEventListener('pointerdown', function(e){
+    var t = e.target;
+    while(t && t !== document){
+      if(t.id === 'detailBtn' || t.id === 'snowBtn' || t.id === 'replayBtn' || t.id === 'fsBtn'){
+        ctlScrollY = window.scrollY;
+        return;
+      }
+      t = t.parentNode;
+    }
+  }, {passive:true, capture:true});
+  function restoreCtlScroll(){
+    if(ctlScrollY === null) return;
+    var y = ctlScrollY;
+    if(Math.abs(window.scrollY - y) <= 2) return;
+    requestAnimationFrame(function(){ window.scrollTo(0, y); });
+    setTimeout(function(){ window.scrollTo(0, y); }, 90);
+  }
   function wire(btn, fn){
     if(!btn) return;
     btn.addEventListener('click', function(e){
       if(e) e.__ctlHandled = true;
       fn();
+      restoreCtlScroll();
     });
   }
   wire(detailBtn, cycleDetail);
@@ -1684,10 +1710,10 @@
     if(e.__ctlHandled) return;
     var t = e.target;
     while(t && t !== document){
-      if(t.id === 'detailBtn'){ cycleDetail(); return; }
-      if(t.id === 'snowBtn'){ toggleSnow(); return; }
-      if(t.id === 'replayBtn'){ doReplay(); return; }
-      if(t.id === 'fsBtn'){ toggleFs(); return; }
+      if(t.id === 'detailBtn'){ cycleDetail(); restoreCtlScroll(); return; }
+      if(t.id === 'snowBtn'){ toggleSnow(); restoreCtlScroll(); return; }
+      if(t.id === 'replayBtn'){ doReplay(); restoreCtlScroll(); return; }
+      if(t.id === 'fsBtn'){ toggleFs(); restoreCtlScroll(); return; }
       t = t.parentNode;
     }
   });
