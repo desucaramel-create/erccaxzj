@@ -1,6 +1,6 @@
 :root{
     /* Twilight-garden design system — single hue family (twilight purple) for all neutrals/muted tones */
-    --bg1:#141733; --bg2:#221e42; --bg3:#2d234a;
+    --bg1:#0e0c2b; --bg2:#1c1544; --bg3:#34265e;
     --ink:#f7f2ff; --muted:#c9c2e6; --muted2:#b3a9d8;
     --peach:#ffc9a3; --peach-deep:#ff9e7d; --lav:#c4b0f5; --pink:#f9a8c9; --pink-soft:#ffd3e6;
     --cream:#fff3df; --cream2:#ffe8c7; --gold:#ffd98a;
@@ -74,17 +74,21 @@
   /* ============ PAGE / STAGE ============ */
   .page{position:relative;overflow-x:clip;overflow-y:visible;overscroll-behavior:auto;width:100%;
     background:
-      radial-gradient(1050px 640px at 50% 30%, rgba(244,167,196,.21), transparent 62%),
-      radial-gradient(820px 560px at 50% 42%, rgba(146,106,168,.20), transparent 66%),
-      radial-gradient(760px 480px at 50% 98%, rgba(255,158,125,.08), transparent 60%),
-      radial-gradient(700px 460px at 88% 20%, rgba(196,176,245,.10), transparent 60%),
-      linear-gradient(180deg,#171233 0%,#211a44 16%,#2a2148 32%,#312656 44%,#372852 54%,#2c2149 70%,#241c42 86%,#1d183c 100%);}
-  #stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9;z-index:0}
-  .moon{position:absolute;top:22px;right:22px;width:54px;height:54px;border-radius:50%;z-index:1;
-    background:radial-gradient(circle at 35% 35%, #fff8d6, #ffe9a8 55%, #f5d67a);
-    box-shadow:0 0 34px 8px rgba(255,224,138,.26), 0 0 90px 30px rgba(255,224,138,.09)}
+      radial-gradient(1180px 720px at 50% 26%, rgba(255,183,140,.28), transparent 58%),
+      radial-gradient(1050px 640px at 50% 30%, rgba(244,167,196,.26), transparent 62%),
+      radial-gradient(900px 620px at 50% 40%, rgba(124,82,196,.28), transparent 66%),
+      radial-gradient(760px 480px at 50% 98%, rgba(255,158,125,.12), transparent 60%),
+      radial-gradient(700px 460px at 88% 20%, rgba(196,176,245,.14), transparent 60%),
+      linear-gradient(180deg,#0e0c2b 0%,#171038 16%,#221650 32%,#2e1e5e 44%,#3a2566 54%,#2c1c52 70%,#1e143f 86%,#130d2e 100%);}
+  #stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:1;z-index:0}
+  .moon{position:absolute;top:18px;right:20px;width:78px;height:78px;border-radius:50%;z-index:1;
+    background:radial-gradient(circle at 35% 35%, #fffbe8, #ffe9a8 48%, #ffd166 78%, #f5b942);
+    box-shadow:0 0 44px 14px rgba(255,214,130,.42), 0 0 120px 48px rgba(255,190,110,.22), 0 0 220px 90px rgba(255,170,90,.12);
+    animation:moonGlow 5s ease-in-out infinite}
+  @keyframes moonGlow{0%,100%{box-shadow:0 0 44px 14px rgba(255,214,130,.42),0 0 120px 48px rgba(255,190,110,.22),0 0 220px 90px rgba(255,170,90,.12)}50%{box-shadow:0 0 54px 18px rgba(255,214,130,.55),0 0 140px 56px rgba(255,190,110,.28),0 0 240px 100px rgba(255,170,90,.16)}}
+  .moon::before{content:"";position:absolute;inset:-46px;border-radius:50%;background:radial-gradient(circle, rgba(255,205,130,.20) 0%, rgba(255,180,110,.07) 52%, transparent 70%);pointer-events:none}
   .moon::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 68% 62%, rgba(180,150,60,.22) 0 7px, transparent 8px),radial-gradient(circle at 30% 70%, rgba(180,150,60,.18) 0 5px, transparent 6px)}
-  @media(max-width:560px){.moon{width:42px;height:42px;top:16px;right:16px}}
+  @media(max-width:560px){.moon{width:58px;height:58px;top:14px;right:14px}.moon::before{inset:-30px}}
 
   /* ambient decor */
   .decor{position:absolute;z-index:1;pointer-events:none;will-change:transform;max-width:92vw}
@@ -103,20 +107,29 @@
   @media(max-width:767px){.decor-tl{top:70px;left:2%}.decor-tr{top:74px;right:2%}.decor-bl,.decor-br{display:none}.decor svg{transform:scale(.72)}}
 
   /* hero */
-  .hero-text{position:relative;z-index:6;text-align:center;padding:54px var(--page-gutter) 18px;max-width:760px;margin:0 auto;width:100%;overflow:visible}
+  .hero-text{position:relative;z-index:6;text-align:center;padding:38px var(--page-gutter) 4px;max-width:760px;margin:0 auto;width:100%;overflow:visible}
   .micro-label{font-size:13.5px;font-weight:700;letter-spacing:.06em;color:#ddd6f5}
   h1{font-family:var(--font-serif);font-style:italic;font-size:clamp(54px,11vw,100px);line-height:1.08;margin:14px 0 12px;padding:6px 4px 8px;font-weight:700;letter-spacing:-.01em;color:#fff6ea;text-shadow:0 0 34px rgba(255,214,190,.35);overflow:visible}
   h1 em{font-style:italic;font-weight:700;color:#ffd9b0;text-shadow:0 0 30px rgba(255,201,163,.55)}
   .hero-sub{color:var(--muted);font-size:clamp(15.5px,2.6vw,18.5px);line-height:1.6;margin:0 auto;max-width:520px;font-weight:600}
 
   /* stage layout — Tip 1: same --align-max + --page-gutter edge as narrative/envelope */
-  .stage{position:relative;z-index:4;max-width:var(--align-max);margin:0 auto;padding:20px var(--page-gutter) 0;min-height:560px;overflow:visible;width:100%}
-  .island-zone{position:relative;width:min(600px,94vw);margin:22px auto 0;border:none;background:transparent;overflow:visible}
+  .stage{position:relative;z-index:4;max-width:var(--align-max);margin:0 auto;padding:8px var(--page-gutter) 0;min-height:700px;overflow:visible;width:100%}
+  .island-zone{position:relative;width:min(780px,96vw);margin:6px auto 0;border:none;background:transparent;overflow:visible;isolation:isolate}
+  .island-zone::before{content:"";position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:118%;aspect-ratio:1/.72;border-radius:50%;z-index:-1;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 38%, rgba(255,196,140,.34) 0%, rgba(249,168,201,.20) 34%, rgba(150,110,255,.16) 58%, transparent 72%);
+    filter:blur(6px)}
+  .island-zone::after{content:"";position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:106%;aspect-ratio:1/.68;border-radius:50%;z-index:-1;pointer-events:none;
+    border:1px solid rgba(255,220,170,.14);
+    background:radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.05), transparent 62%);
+    box-shadow:0 0 0 18px rgba(255,190,140,.03), 0 0 90px 30px rgba(255,170,120,.10), inset 0 0 80px rgba(196,176,245,.08)}
 
   /* floating island */
-  .island-scene{perspective:900px;position:relative;border:none;background:transparent;overflow:visible}
+  .island-scene{perspective:1100px;position:relative;border:none;background:transparent;overflow:visible}
+  .island-scene::before{content:"";position:absolute;left:50%;top:-4%;transform:translateX(-50%);width:92%;height:62%;border-radius:50%;pointer-events:none;z-index:0;
+    background:radial-gradient(ellipse at 50% 40%, rgba(255,214,150,.30), rgba(255,180,130,.10) 52%, transparent 72%);filter:blur(10px)}
   .island{
-    position:relative;width:min(560px,92vw);aspect-ratio:560/400;margin:0 auto;
+    position:relative;width:min(720px,94vw);aspect-ratio:560/400;margin:0 auto;z-index:2;
     transform-style:preserve-3d;cursor:pointer;will-change:transform;
     border:none;background:transparent;overflow:visible;
     animation:islandBob 7s ease-in-out infinite;
@@ -124,14 +137,23 @@
   .island:focus-visible{outline:3px solid var(--focus-ring);outline-offset:5px;box-shadow:0 0 0 8px rgba(196,176,245,.28)}
   /* one unified island: grass mound + soil base drawn in a single SVG */
   .island-art{position:absolute;inset:0;width:100%;height:100%;display:block;border:none;background:transparent;overflow:visible;
-    filter:drop-shadow(0 26px 28px rgba(29,20,57,.48)) drop-shadow(0 6px 12px rgba(140,255,180,.10))}
+    filter:drop-shadow(0 34px 36px rgba(10,6,28,.62)) drop-shadow(0 10px 22px rgba(120,255,170,.18)) drop-shadow(0 0 34px rgba(255,190,130,.16))}
   /* Tip 3: transform-only bob = compositor 60fps, no layout thrash from margin */
   @keyframes islandBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
-  .island-shadow{position:absolute;left:50%;bottom:-26px;transform:translateX(-50%);width:58%;height:30px;border-radius:50%;
-    background:radial-gradient(ellipse at center, rgba(29,20,57,.58), transparent 68%);animation:shadowPulse 7s ease-in-out infinite;will-change:transform,opacity}
-  @keyframes shadowPulse{0%,100%{transform:translateX(-50%) scaleX(1);opacity:.85}50%{transform:translateX(-50%) scaleX(.86);opacity:.6}}
+  .island-shadow{position:absolute;left:50%;bottom:-38px;transform:translateX(-50%);width:68%;height:42px;border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(8,4,24,.72), rgba(40,20,70,.28) 52%, transparent 70%);animation:shadowPulse 7s ease-in-out infinite;will-change:transform,opacity}
+  @keyframes shadowPulse{0%,100%{transform:translateX(-50%) scaleX(1);opacity:.9}50%{transform:translateX(-50%) scaleX(.84);opacity:.62}}
   #garden{position:absolute;inset:0;transform-style:preserve-3d;border:none;background:transparent;overflow:visible}
-  .gflower{position:absolute;transform-origin:50% 100%;filter:drop-shadow(0 0 10px rgba(150,205,255,.45)) drop-shadow(0 6px 12px rgba(45,35,74,.32));pointer-events:none;will-change:transform,opacity}
+  .gflower{position:absolute;transform-origin:50% 100%;filter:drop-shadow(0 0 16px rgba(150,205,255,.68)) drop-shadow(0 0 30px rgba(120,180,255,.28)) drop-shadow(0 8px 14px rgba(20,12,48,.42));pointer-events:none;will-change:transform,opacity}
+  .gflower.back{filter:drop-shadow(0 0 10px rgba(150,205,255,.45)) drop-shadow(0 4px 8px rgba(20,12,48,.35));opacity:.96}
+  .gflower.front{filter:drop-shadow(0 0 22px rgba(170,220,255,.82)) drop-shadow(0 0 44px rgba(110,170,255,.34)) drop-shadow(0 10px 18px rgba(20,12,48,.48))}
+  /* falling petals + fireflies + ambient life */
+  .fall-petal{position:absolute;top:-4%;pointer-events:none;z-index:7;will-change:transform,opacity;animation:petalFall var(--pd,11s) linear infinite;animation-delay:var(--pdel,0s);opacity:0}
+  .fall-petal i{display:block;width:100%;height:100%;border-radius:80% 6px 80% 6px;transform:rotate(38deg);
+    background:radial-gradient(circle at 32% 28%, #fff 0%, #ffd9ec 42%, #f9a8c9 100%);box-shadow:0 0 12px rgba(249,168,201,.55)}
+  .fall-petal.blue i{background:radial-gradient(circle at 32% 28%, #fff 0%, #cfe8ff 42%, #7db4ff 100%);box-shadow:0 0 12px rgba(125,180,255,.55)}
+  @keyframes petalFall{0%{transform:translate3d(0,-10px,0) rotate(0deg);opacity:0}8%{opacity:.92}22%{transform:translate3d(18px,18vh,0) rotate(72deg)}48%{transform:translate3d(-14px,38vh,0) rotate(168deg)}74%{transform:translate3d(16px,58vh,0) rotate(252deg)}92%{opacity:.75}100%{transform:translate3d(-8px,76vh,0) rotate(330deg);opacity:0}}
+  .petal-layer{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:7}
   .gflower svg{display:block;overflow:visible}
   .gflower .lily-stem{transform-box:fill-box;transform-origin:50% 100%}
   .gflower .lily-bloom{transform-box:fill-box;transform-origin:50% 92%}
@@ -163,13 +185,16 @@
   .sparkle-burst i{position:absolute;left:0;top:0;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px 3px rgba(255,217,138,.65);animation:sparkFly .8s ease-out forwards}
   @keyframes burstGroupFade{from{opacity:1}to{opacity:0}}
   @keyframes sparkFly{from{transform:translate(0,0) scale(1)}to{transform:translate(var(--sx),var(--sy)) scale(.3)}}
-  .firefly-dot{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px 3px rgba(255,217,138,.55);animation:drift var(--fd,7s) ease-in-out infinite alternate;opacity:.85;z-index:3;pointer-events:none;will-change:transform}
+  .firefly-dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 14px 5px rgba(255,217,138,.72),0 0 30px 10px rgba(255,190,90,.22);animation:drift var(--fd,7s) ease-in-out infinite alternate, fireflyPulse 2.8s ease-in-out infinite;opacity:.95;z-index:8;pointer-events:none;will-change:transform,opacity}
+  .firefly-dot.warm{background:#ffd9a0;box-shadow:0 0 14px 5px rgba(255,180,110,.72),0 0 30px 10px rgba(255,150,80,.20)}
+  .firefly-dot.cool{background:#cfeeff;box-shadow:0 0 14px 5px rgba(150,210,255,.62),0 0 30px 10px rgba(120,170,255,.18)}
   @keyframes drift{from{transform:translate(0,0)}to{transform:translate(var(--fx,20px),var(--fy,-26px))}}
+  @keyframes fireflyPulse{0%,100%{opacity:.45}50%{opacity:1}}
   .heart-float{position:fixed;z-index:1500;pointer-events:none;animation:rise var(--rd,4.6s) ease-out forwards;will-change:transform,opacity}
   @keyframes rise{0%{transform:translateY(0) scale(.6) rotate(0deg);opacity:0}12%{opacity:1}100%{transform:translateY(-52svh) translateX(var(--hx,20px)) scale(1.05) rotate(var(--hr,10deg));opacity:0}}
 
   /* counter + CTA in one glass card overlapping the island */
-  .island-cta{position:relative;z-index:8;display:flex;flex-direction:column;align-items:center;margin-top:-64px}
+  .island-cta{position:relative;z-index:9;display:flex;flex-direction:column;align-items:center;margin-top:-72px}
   .cta-card{display:flex;flex-direction:column;align-items:center;gap:11px;max-width:calc(100vw - var(--page-gutter)*2);
     background:rgba(38,30,66,.55);border:1px solid var(--glass-line);border-radius:22px;
     backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
@@ -319,7 +344,8 @@
   .letter-modal-card .sign{font-family:var(--font-hand);font-weight:700;font-size:27px;color:#b45a7d;text-align:right;margin-top:8px}
 
   @media (prefers-reduced-motion: reduce){
-    .island,.gflower,.gflower .lily-stem,.gflower .lily-bloom,.gflower .lily-budmini,.lily-spark,.ascii-bit,.lily-shimmer,.bee,.firefly-dot,.vinyl,.eq i,.bob,.sway,.entry-cta,.playing-label .pulse,.island-shadow,.plant-hint,.entry-hearts,.entry-hearts span,.hearts-cluster,.sparkle-burst,.sparkle-burst i,.heart-float{animation:none !important}
+    .island,.gflower,.gflower .lily-stem,.gflower .lily-bloom,.gflower .lily-budmini,.lily-spark,.ascii-bit,.lily-shimmer,.bee,.firefly-dot,.fall-petal,.moon,.vinyl,.eq i,.bob,.sway,.entry-cta,.playing-label .pulse,.island-shadow,.plant-hint,.entry-hearts,.entry-hearts span,.hearts-cluster,.sparkle-burst,.sparkle-burst i,.heart-float{animation:none !important}
+    .fall-petal{display:none}
     .modal,.modal-card,.reason,.entry{transition:none}
     html{scroll-behavior:auto}
   }
