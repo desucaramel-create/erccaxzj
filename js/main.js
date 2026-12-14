@@ -55,7 +55,7 @@
     var hint=document.getElementById('entryHint');
     if(hint){ hint.textContent='♪ Music is on — tap anywhere to step into the garden'; hint.classList.add('playing'); }
     var st=document.getElementById('musicStatusText');
-    if(st) st.textContent='Playing for you...';
+    if(st) st.textContent='Playing your song';
   }
   function start(){
     if(started||stopped) return;
@@ -123,6 +123,7 @@
     iFrameAPI.createController(host, options, function(ctrl){
       controller = ctrl;
       window.__spotifyController = ctrl;
+      setStatus('Playing your song');
       try{
         ctrl.addListener('playback_update', function(e){
           if(e && e.data){
@@ -130,7 +131,7 @@
             window.__spotifyPlaying = playing;
             if(playing){
               if(window.__stopAmbientMusic) window.__stopAmbientMusic();
-              setStatus('Playing for you...');
+              setStatus('Playing your song');
               var hint = document.getElementById('entryHint');
               if(hint){ hint.textContent = '♪ Now playing — tap anywhere to step into the garden'; hint.classList.add('playing'); }
             }
@@ -146,6 +147,8 @@
     document.addEventListener(evt, function(){ tryPlay(); }, { passive:true });
   });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) tryPlay(); });
+  /* Fallback: if the embed is slow to report back, stop showing the loading text */
+  setTimeout(function(){ setStatus('Playing your song'); }, 3000);
 })();
 /* --- Tap-to-open entry --- */
 (function(){
@@ -226,14 +229,14 @@
       '<g>'+head+'</g></svg>';
   }
 
-  /* positions are % across the island top ellipse */
+  /* positions are % across the wide island's grassy dome */
   var spots = [
-    {x:38,y:16},{x:50,y:8},{x:62,y:15},{x:44,y:26},{x:57,y:27},
-    {x:30,y:28},{x:70,y:29},{x:36,y:38},{x:64,y:39},{x:50,y:38},
-    {x:24,y:40},{x:76,y:41},{x:43,y:47},{x:58,y:48},{x:32,y:50},
-    {x:68,y:51},{x:50,y:55},{x:40,y:57},{x:60,y:58},{x:27,y:58}
+    {x:50,y:0},{x:40,y:3},{x:61,y:2},{x:30,y:8},{x:70,y:7},
+    {x:45,y:8},{x:55,y:10},{x:22,y:13},{x:78,y:12},{x:35,y:13},
+    {x:65,y:14},{x:50,y:13},{x:27,y:17},{x:73,y:17},{x:42,y:17},
+    {x:58,y:18},{x:33,y:20},{x:67,y:20},{x:47,y:21},{x:53,y:22}
   ];
-  var types = ['round','tulip','daisy','round','puff','tulip','round','daisy','tulip','round','puff','daisy','round','tulip','round','daisy','puff','round','tulip','daisy'];
+  var types = ['daisy','puff','tulip','round','puff','tulip','round','daisy','tulip','round','puff','daisy','round','tulip','round','daisy','puff','round','tulip','daisy'];
   var planted = 0;
 
   function addFlower(animate){
@@ -243,9 +246,11 @@
     planted++;
     var palette = PALETTES[Math.floor(Math.random()*PALETTES.length)];
     var h = 74 + Math.random()*36;
+    if(type === 'puff') h += 20;
     var w = h * 0.52;
     var el = document.createElement('div');
     el.className = 'gflower' + (animate ? ' blooming' : '');
+    if(type === 'puff') el.style.filter = 'drop-shadow(0 0 12px rgba(255,246,214,.75)) drop-shadow(0 6px 12px rgba(0,0,0,.25))';
     el.style.left = 'calc(' + spot.x + '% - ' + (w/2) + 'px)';
     el.style.top = spot.y + '%';
     el.style.setProperty('--dur', (3.6 + Math.random()*2.4).toFixed(2)+'s');
@@ -328,7 +333,7 @@
     var ff = document.createElement('span');
     ff.className = 'firefly-dot';
     ff.style.left = (8 + Math.random()*84) + '%';
-    ff.style.top = (10 + Math.random()*52) + '%';
+    ff.style.top = (6 + Math.random()*46) + '%';
     ff.style.setProperty('--fx', (Math.random()*44-22)+'px');
     ff.style.setProperty('--fy', (Math.random()*-36-6)+'px');
     ff.style.setProperty('--fd', (5 + Math.random()*5)+'s');
