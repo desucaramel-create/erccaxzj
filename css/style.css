@@ -112,10 +112,29 @@
     background:radial-gradient(ellipse at center, rgba(10,6,30,.55), transparent 68%);animation:shadowPulse 7s ease-in-out infinite}
   @keyframes shadowPulse{0%,100%{transform:translateX(-50%) scaleX(1);opacity:.85}50%{transform:translateX(-50%) scaleX(.86);opacity:.6}}
   #garden{position:absolute;inset:0;transform-style:preserve-3d;border:none;background:transparent;overflow:visible}
-  .gflower{position:absolute;transform-origin:50% 100%;animation:gsway var(--dur,4.5s) ease-in-out infinite alternate;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35));pointer-events:none}
-  .gflower.blooming{animation:gbloom .9s cubic-bezier(.2,1.4,.4,1) both, gsway var(--dur,4.5s) ease-in-out .9s infinite alternate}
-  @keyframes gsway{from{rotate:-2.4deg}to{rotate:2.4deg}}
-  @keyframes gbloom{from{scale:0;opacity:0}to{scale:1;opacity:1}}
+  .gflower{position:absolute;transform-origin:50% 100%;filter:drop-shadow(0 0 10px rgba(150,205,255,.45)) drop-shadow(0 6px 12px rgba(0,0,0,.30));pointer-events:none}
+  .gflower svg{display:block;overflow:visible}
+  .gflower .lily-stem{transform-box:fill-box;transform-origin:50% 100%}
+  .gflower .lily-bloom{transform-box:fill-box;transform-origin:50% 92%}
+  .gflower .lily-budmini{opacity:0;transform-box:fill-box;transform-origin:50% 92%}
+  .gflower.growing .lily-stem{animation:stemGrow .5s ease-out both}
+  .gflower.growing .lily-bloom{animation:bloomOpen .6s cubic-bezier(.2,1.35,.4,1) .32s both}
+  .gflower.growing .lily-budmini{animation:budGone .35s ease-in .3s both}
+  .gflower.bud-in{animation:budIn .7s cubic-bezier(.2,1.3,.4,1) both}
+  @keyframes stemGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  @keyframes bloomOpen{from{transform:scale(.05) rotate(-7deg);opacity:0}to{transform:scale(1) rotate(0deg);opacity:1}}
+  @keyframes budGone{from{transform:scale(1);opacity:1}to{transform:scale(.15);opacity:0}}
+  @keyframes budIn{from{transform:scale(.35);opacity:0}to{transform:scale(1);opacity:1}}
+  .lily-shimmer{animation:lilyShimmer 3.6s ease-in-out infinite}
+  @keyframes lilyShimmer{0%,100%{opacity:1}50%{opacity:.94}}
+  .ascii-bit{font-family:ui-monospace,Menlo,Consolas,monospace;animation:asciiFlicker 2.7s steps(2,end) infinite}
+  @keyframes asciiFlicker{0%,100%{opacity:.12}50%{opacity:.9}}
+  .lily-spark{position:absolute;border-radius:50%;background:#eaf6ff;box-shadow:0 0 8px 2px rgba(170,215,255,.65);animation:sparkTwinkle var(--sd,3s) steps(2,end) infinite;pointer-events:none;z-index:5}
+  .lily-spark.plus{background:transparent;box-shadow:none;border-radius:0}
+  .lily-spark.plus::before,.lily-spark.plus::after{content:"";position:absolute;background:#dff2ff;border-radius:2px;box-shadow:0 0 8px rgba(170,215,255,.85)}
+  .lily-spark.plus::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+  .lily-spark.plus::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+  @keyframes sparkTwinkle{0%,100%{opacity:.1;transform:scale(.6)}50%{opacity:1;transform:scale(1.1)}}
   .can{position:absolute;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35)) drop-shadow(0 2px 3px rgba(255,255,255,.16));pointer-events:none}
   .bee{filter:drop-shadow(0 6px 8px rgba(0,0,0,.30)) drop-shadow(0 1px 2px rgba(255,255,255,.20))}
   .bee{position:absolute;z-index:6;pointer-events:none;animation:beeFly var(--bd,9s) ease-in-out infinite alternate}
@@ -272,7 +291,7 @@
   .letter-modal-card .sign{font-family:"Caveat",cursive;font-size:27px;color:#b45a7d;text-align:right;margin-top:8px}
 
   @media (prefers-reduced-motion: reduce){
-    .island,.gflower,.bee,.firefly-dot,.vinyl,.eq i,.bob,.sway,.entry-cta,.playing-label .pulse,.island-shadow,.plant-hint{animation:none !important}
+    .island,.gflower,.gflower .lily-stem,.gflower .lily-bloom,.gflower .lily-budmini,.lily-spark,.ascii-bit,.lily-shimmer,.bee,.firefly-dot,.vinyl,.eq i,.bob,.sway,.entry-cta,.playing-label .pulse,.island-shadow,.plant-hint{animation:none !important}
     .modal,.modal-card,.reason,.entry{transition:none}
     html{scroll-behavior:auto}
   }
