@@ -259,24 +259,32 @@
     <!-- Island -->
     <div class="island-zone">
       <div class="island-scene" id="islandScene">
+        <div class="petal-layer" id="petalLayer" aria-hidden="true"></div>
         <div class="island-shadow" aria-hidden="true"></div>
         <div class="island" id="island" role="button" tabindex="0" aria-label="Tap the island to plant a flower">
           <svg class="island-art" viewBox="0 0 560 400" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="soilGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#96684a"/>
-                <stop offset=".34" stop-color="#6f4630"/>
-                <stop offset=".68" stop-color="#4c2f33"/>
-                <stop offset="1" stop-color="#2e1e33"/>
+                <stop offset="0" stop-color="#b07a4e"/>
+                <stop offset=".28" stop-color="#7c4a2e"/>
+                <stop offset=".58" stop-color="#54302e"/>
+                <stop offset=".82" stop-color="#38203a"/>
+                <stop offset="1" stop-color="#1e1229"/>
               </linearGradient>
-              <radialGradient id="grassGrad" cx=".40" cy=".12" r="1.05">
-                <stop offset="0" stop-color="#c2f0c6"/>
-                <stop offset=".34" stop-color="#84cf92"/>
-                <stop offset=".68" stop-color="#47a866"/>
-                <stop offset="1" stop-color="#27703f"/>
+              <radialGradient id="grassGrad" cx=".40" cy=".08" r="1.12">
+                <stop offset="0" stop-color="#e6ffd6"/>
+                <stop offset=".26" stop-color="#a8ec9e"/>
+                <stop offset=".52" stop-color="#5ec97a"/>
+                <stop offset=".78" stop-color="#2f9e57"/>
+                <stop offset="1" stop-color="#17683a"/>
+              </radialGradient>
+              <radialGradient id="grassGlow" cx=".5" cy=".18" r=".75">
+                <stop offset="0" stop-color="#fff3c4" stop-opacity=".55"/>
+                <stop offset=".48" stop-color="#ffe9a8" stop-opacity=".16"/>
+                <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
               </radialGradient>
               <radialGradient id="dirtGrad" cx=".42" cy=".35" r=".9">
-                <stop offset="0" stop-color="#a97a52"/>
+                <stop offset="0" stop-color="#c08a58"/>
                 <stop offset="1" stop-color="#7a4e2e"/>
               </radialGradient>
               <clipPath id="islandClip">
@@ -287,10 +295,12 @@
               <!-- rocky soil body: one silhouette shared with the grass, no dividing seam -->
               <path d="M280 30 C400 30 516 78 532 138 C544 184 506 244 436 296 C376 340 316 378 284 386 C276 388 268 388 260 385 C224 374 168 338 116 296 C52 244 16 184 28 138 C44 78 160 30 280 30 Z" fill="url(#soilGrad)"/>
               <!-- soft strata + warm glows inside the dirt -->
-              <path d="M30 218 C170 252 390 252 530 218 L530 246 C390 280 170 280 30 246 Z" fill="#ffffff" opacity=".05"/>
-              <path d="M84 292 C190 322 370 322 476 292 L476 316 C370 346 190 346 84 316 Z" fill="#ffffff" opacity=".04"/>
-              <ellipse cx="128" cy="238" rx="86" ry="40" fill="#ffc9a3" opacity=".12"/>
-              <ellipse cx="428" cy="246" rx="78" ry="38" fill="#c4b0f5" opacity=".11"/>
+              <path d="M30 218 C170 252 390 252 530 218 L530 246 C390 280 170 280 30 246 Z" fill="#ffffff" opacity=".07"/>
+              <path d="M84 292 C190 322 370 322 476 292 L476 316 C370 346 190 346 84 316 Z" fill="#ffffff" opacity=".06"/>
+              <path d="M60 262 C190 288 370 288 500 262 L500 276 C370 302 190 302 60 276 Z" fill="#ffc9a3" opacity=".08"/>
+              <ellipse cx="128" cy="238" rx="86" ry="40" fill="#ffc9a3" opacity=".18"/>
+              <ellipse cx="428" cy="246" rx="78" ry="38" fill="#c4b0f5" opacity=".16"/>
+              <ellipse cx="280" cy="210" rx="180" ry="34" fill="#ff9e7d" opacity=".08"/>
               <!-- rocks + cracks in the base -->
               <ellipse cx="168" cy="286" rx="17" ry="10" fill="#241631" opacity=".35"/>
               <ellipse cx="392" cy="300" rx="13" ry="8" fill="#241631" opacity=".35"/>
@@ -298,20 +308,33 @@
               <path d="M120 236 q14 10 10 26 M448 224 q-12 12 -8 28 M250 268 q8 12 4 26" stroke="#241631" stroke-width="3" stroke-linecap="round" fill="none" opacity=".28"/>
               <circle cx="212" cy="262" r="4" fill="#ffe8c7" opacity=".26"/>
               <circle cx="352" cy="252" r="4.4" fill="#ffe8c7" opacity=".22"/>
-              <!-- grassy mound: same silhouette, melting into the soil on a wavy organic edge -->
+              <!-- LAYERED GRASS: back hill, mid mound, front lip — real depth, not flat -->
               <path d="M28 138 C44 78 160 30 280 30 C400 30 516 78 532 138 C537 158 522 170 486 178 C438 189 402 160 344 172 C288 184 246 158 188 172 C132 185 92 168 58 158 C34 151 24 152 28 138 Z" fill="url(#grassGrad)"/>
-              <path d="M58 158 C92 168 132 185 188 172 C246 158 288 184 344 172 C402 160 438 189 486 178" stroke="#17452a" stroke-width="11" stroke-linecap="round" fill="none" opacity=".20"/>
-              <ellipse cx="196" cy="66" rx="132" ry="36" fill="#ffffff" opacity=".13"/>
-              <ellipse cx="356" cy="102" rx="92" ry="24" fill="#d9ffe0" opacity=".10"/>
+              <ellipse cx="280" cy="104" rx="252" ry="76" fill="url(#grassGlow)"/>
+              <path d="M52 132 C90 84 170 52 280 52 C390 52 470 84 508 132 C470 112 390 96 280 96 C170 96 90 112 52 132 Z" fill="#ffffff" opacity=".16"/>
+              <path d="M36 148 C90 118 180 138 280 132 C380 126 470 140 524 148 C500 176 430 186 344 172 C260 158 180 184 96 168 C56 160 28 162 36 148 Z" fill="#1a7a3e" opacity=".38"/>
+              <path d="M58 158 C92 168 132 185 188 172 C246 158 288 184 344 172 C402 160 438 189 486 178" stroke="#0f4d28" stroke-width="13" stroke-linecap="round" fill="none" opacity=".26"/>
+              <path d="M44 142 C120 92 200 62 280 62 C360 62 440 92 516 142" stroke="#fff8d6" stroke-width="5" stroke-linecap="round" fill="none" opacity=".38"/>
+              <ellipse cx="196" cy="66" rx="132" ry="36" fill="#ffffff" opacity=".18"/>
+              <ellipse cx="356" cy="102" rx="92" ry="24" fill="#d9ffe0" opacity=".14"/>
+              <ellipse cx="280" cy="146" rx="210" ry="26" fill="#ffe9a8" opacity=".12"/>
+              <!-- tiny glowing meadow flowers in the grass -->
+              <g fill="#fff"><circle cx="92" cy="126" r="3.2"/><circle cx="118" cy="142" r="2.4"/><circle cx="452" cy="128" r="3"/><circle cx="428" cy="146" r="2.3"/><circle cx="168" cy="96" r="2.2"/><circle cx="392" cy="92" r="2.4"/><circle cx="238" cy="82" r="2"/><circle cx="322" cy="80" r="2.1"/></g>
+              <g fill="#ffd98a"><circle cx="98" cy="132" r="1.6"/><circle cx="446" cy="134" r="1.5"/><circle cx="174" cy="102" r="1.4"/><circle cx="386" cy="98" r="1.4"/></g>
+              <g fill="#a8d4ff"><circle cx="138" cy="112" r="2"/><circle cx="422" cy="110" r="2"/><circle cx="206" cy="118" r="1.7"/><circle cx="354" cy="116" r="1.7"/></g>
               <!-- the little dirt patch in the middle of the grass -->
-              <ellipse cx="292" cy="128" rx="52" ry="14" fill="url(#dirtGrad)"/>
-              <ellipse cx="292" cy="126" rx="36" ry="9" fill="#8a5a36" opacity=".8"/>
+              <ellipse cx="292" cy="128" rx="58" ry="16" fill="url(#dirtGrad)"/>
+              <ellipse cx="292" cy="126" rx="40" ry="10" fill="#9a683c" opacity=".85"/>
               <circle cx="272" cy="128" r="2.6" fill="#5f3a20"/><circle cx="306" cy="124" r="2.2" fill="#5f3a20"/><circle cx="292" cy="132" r="1.8" fill="#5f3a20"/>
-              <g stroke="#2f8a52" stroke-width="3.4" stroke-linecap="round" fill="none" opacity=".85">
-                <path d="M104 118 q2 -13 8 -19"/><path d="M114 120 q-1 -11 -7 -16"/>
-                <path d="M448 108 q2 -13 8 -19"/><path d="M458 110 q-1 -11 -7 -16"/>
-                <path d="M222 138 q2 -12 7 -17"/><path d="M232 139 q-1 -10 -6 -15"/>
-                <path d="M368 132 q2 -12 7 -17"/><path d="M378 133 q-1 -10 -6 -15"/>
+              <g stroke="#1e7a3e" stroke-width="3.6" stroke-linecap="round" fill="none" opacity=".92">
+                <path d="M84 124 q2 -16 9 -23"/><path d="M96 126 q-1 -13 -8 -19"/><path d="M104 118 q2 -13 8 -19"/><path d="M114 120 q-1 -11 -7 -16"/>
+                <path d="M448 108 q2 -13 8 -19"/><path d="M458 110 q-1 -11 -7 -16"/><path d="M468 122 q2 -14 8 -20"/><path d="M478 124 q-1 -11 -7 -16"/>
+                <path d="M222 138 q2 -12 7 -17"/><path d="M232 139 q-1 -10 -6 -15"/><path d="M368 132 q2 -12 7 -17"/><path d="M378 133 q-1 -10 -6 -15"/>
+                <path d="M148 142 q2 -11 6 -15"/><path d="M158 143 q-1 -9 -5 -13"/><path d="M402 140 q2 -11 6 -15"/><path d="M412 141 q-1 -9 -5 -13"/>
+                <path d="M186 96 q2 -10 6 -14"/><path d="M374 94 q2 -10 6 -14"/><path d="M262 74 q2 -9 5 -12"/><path d="M298 74 q-1 -8 -5 -11"/>
+              </g>
+              <g stroke="#7ee2a0" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7">
+                <path d="M90 128 q1 -9 5 -13"/><path d="M454 114 q1 -9 5 -13"/><path d="M228 142 q1 -8 4 -11"/><path d="M374 136 q1 -8 4 -11"/>
               </g>
             </g>
             <!-- hanging vines + roots under the rim -->
