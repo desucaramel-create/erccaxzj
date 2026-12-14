@@ -487,7 +487,7 @@
     var flies = [];
     for(i=0;i<12;i++){
       flies.push([rnd.uniform(0.85, 1.15), rnd.uniform(-0.2, 0.9),
-                  rnd.uniform(0.4, 0.9) * rnd.choice([-1, 1]), rnd.uniform(0, 6.28)]);
+                  rnd.uniform(0.6, 1.15) * rnd.choice([-1, 1]), rnd.uniform(0, 6.28)]);
     }
     var stars = [];
     for(i=0;i<70;i++) stars.push([rnd.random(), rnd.random(), rnd.uniform(0, 6.28), rnd.uniform(0.6, 2.2)]);
@@ -788,9 +788,9 @@
   var hearts = [], petals = [];
   function updateParticles(dt){
     while(hearts.length < NUM_HEARTS)
-      hearts.push([Math.random(), Math.random() * 1.25, 0.03 + Math.random() * 0.05, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
+      hearts.push([Math.random(), Math.random() * 1.25, 0.10 + Math.random() * 0.07, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
     while(petals.length < NUM_PETALS)
-      petals.push([Math.random(), Math.random() * 1.25, 0.05 + Math.random() * 0.06, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
+      petals.push([Math.random(), Math.random() * 1.25, 0.14 + Math.random() * 0.08, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
     var gi, grp;
     for(gi=0; gi<2; gi++){
       grp = gi === 0 ? hearts : petals;
@@ -824,13 +824,13 @@
     }
     for(i=0;i<hearts.length;i++){
       var hh2 = hearts[i];
-      var hcol = Math.floor((hh2[0] + 0.015 * Math.sin(t * 1.2 + hh2[3])) * cols) % cols;
+      var hcol = Math.floor((hh2[0] + 0.03 * Math.sin(t * 1.2 + hh2[3])) * cols) % cols;
       if(hcol < 0) hcol += cols;
       plot(hcol, Math.floor(hh2[1] * rows), -50, 9829, hh2[4]);
     }
     for(i=0;i<petals.length;i++){
       var pp = petals[i];
-      var pcol = Math.floor((pp[0] + 0.04 * Math.sin(t * 0.9 + pp[3])) * cols) % cols;
+      var pcol = Math.floor((pp[0] + 0.07 * Math.sin(t * 0.9 + pp[3])) * cols) % cols;
       if(pcol < 0) pcol += cols;
       plot(pcol, Math.floor(pp[1] * rows), -50, PETAL_CHARS[Math.floor(t * 2.2 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
     }
@@ -960,7 +960,10 @@
     var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
   }
-  fit();
+  /* never let an early sizing hiccup kill the whole engine: if this
+     first fit fails, __startScene is still defined below and the run
+     loop keeps retrying fit() until the scene exists */
+  try{ fit(); }catch(e){}
   var resizeQueued = false;
   window.addEventListener('resize', function(){
     if(resizeQueued) return;
@@ -968,19 +971,26 @@
     requestAnimationFrame(function(){ resizeQueued = false; fit(); });
   }, {passive:true});
 
-  /* ================= run: bloom on open, then spin ================= */
-  var startAt = null, lastNow = 0, ang = 0, spinOn = true, started = false;
-  var lastHint = null;
-  function frame(now){
-    requestAnimationFrame(frame);
+  /* ================= run: the scene starts on its own at load, so the
+       bouquet is painted even before the tap — and a timer watchdog
+       keeps frames flowing whenever requestAnimationFrame stalls
+       (occluded or background browser, battery saver, screenshot
+       tools), so the canvas never sits blank waiting for a frame that
+       never comes. The tap replays the bloom from the top and only
+       then starts the typewriter. ================= */
+  var startAt = null, lastNow = 0, ang = 0, spinOn = true, started = false, opened = false;
+  var lastHint = null, lastFrameAt = 0;
+  function step(now){
+    lastFrameAt = now;
     if(document.hidden){ lastNow = now; return; }
+    if(!scene){ try{ fit(); }catch(e){} if(!scene) return; }
     var dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
     lastNow = now;
     var t = (now - startAt) / 1000;
     if(spinOn) ang += SPIN_SPEED * dt;
     updateParticles(dt);
-    renderFrame(t, ang);
-    updateMessage(t);
+    try{ renderFrame(t, ang); }catch(e){}
+    if(opened){ try{ updateMessage(t); }catch(e){} }
     if(hintEl){
       var hintA = clamp((11.0 - t) / 2.0, 0, 1);
       if(!spinOn) hintA = Math.max(hintA, 0.9);
@@ -989,30 +999,58 @@
       hintEl.style.opacity = hintA.toFixed(2);
     }
   }
-  window.__startScene = function(){
+  function frame(now){
+    requestAnimationFrame(frame);
+    step(now);
+  }
+  function poster(){
+    /* one fully-bloomed frame, painted synchronously, so the stage is
+       never an empty rectangle even before the loop's first frame */
+    if(scene && !lastFrameAt){ try{ renderFrame(6.0, 0.8); }catch(e){} }
+  }
+  function startLoop(){
     if(started) return;
+    try{ fit(); }catch(e){}
+    if(reduceMotion){ poster(); return; }
+    poster();
     started = true;
-    fit();
-    if(reduceMotion){
-      /* one still frame, fully bloomed, her quote in full */
-      for(var i=0;i<40;i++) updateParticles(0.05);
-      renderFrame(6.0, 0.8);
-      setQuote(MESSAGES[0]);
-      if(hintEl) hintEl.style.opacity = '0';
-      return;
-    }
-    if(typedEl) typedEl.textContent = '';
-    lastShown = '';
     startAt = performance.now();
     lastNow = startAt;
     requestAnimationFrame(frame);
+  }
+  window.__startScene = function(){
+    /* the tap that opens the page: replay the bloom and start the
+       typing now — the typewriter never runs before this moment */
+    startLoop();
+    if(reduceMotion){
+      if(scene){ for(var i=0;i<40;i++) updateParticles(0.05); try{ renderFrame(6.0, 0.8); }catch(e){} }
+      setQuote(MESSAGES[0]);
+      if(hintEl) hintEl.style.opacity = '0';
+      opened = true;
+      return;
+    }
+    if(opened) return;
+    opened = true;
+    if(typedEl) typedEl.textContent = '';
+    lastShown = '';
+    msgIdx = 0; msgT0 = 0.9; lastMsg = false; msgDone = false;
+    startAt = performance.now();
+    lastNow = startAt;
+    ang = 0;
   };
+  startLoop();
+  window.addEventListener('load', function(){ startLoop(); poster(); });
+  setInterval(function(){
+    if(!started || reduceMotion) return;
+    var now = performance.now();
+    if(now - lastFrameAt > 300) step(now);
+  }, 120);
   canvas.addEventListener('pointerdown', function(){ spinOn = !spinOn; });
   canvas.addEventListener('keydown', function(e){
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); spinOn = !spinOn; }
   });
   if(document.fonts && document.fonts.ready){
-    document.fonts.ready.then(function(){ if(started && reduceMotion) renderFrame(6.0, 0.8); });
+    document.fonts.ready.then(function(){ if(reduceMotion && scene){ try{ renderFrame(6.0, 0.8); }catch(e){} } });
   }
 })();
 /* --- Stars at three depths, drawn with delta timing so they drift at
