@@ -44,15 +44,28 @@
   .entry.is-open{opacity:0;visibility:hidden;pointer-events:none}
   .entry-title{position:relative;z-index:2;font-family:var(--font-sans);font-weight:800;font-size:clamp(26px,5.6vw,44px);line-height:1.18;letter-spacing:-.01em;color:#fff;max-width:640px;margin:0 0 26px}
   .entry-tap{position:relative;z-index:2;font-family:var(--font-mono);font-size:13px;font-weight:500;color:#8f87b3;letter-spacing:.14em;text-transform:lowercase;margin:0;animation:tapPulse 2s ease-in-out infinite}
-  /* floating love emojis on the entry screen only: soft, dreamy, looping
-     upward. Their positions are set by a wall-clock timer script (not a
-     CSS animation), so the drift keeps moving even in browsers where
-     animations and animation frames stall. */
+  /* floating love emojis on the entry screen only: each one RISES the
+     full height of the screen on a compositor-driven CSS animation —
+     from below the bottom edge to above the top edge in about 5-8
+     seconds (half of each span's --fd), with a gentle sideways sway
+     on the way up, so the upward travel is unmistakable within a
+     couple of seconds. Negative delays spread them over the screen
+     at first paint. */
   .entry{overflow:hidden}
   .entry-emojis{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-  .entry-emojis span{position:absolute;bottom:-64px;line-height:1;opacity:0;color:#ff5da2;
+  .entry-emojis span{position:absolute;bottom:-70px;line-height:1;opacity:0;color:#ff5da2;
     filter:drop-shadow(0 6px 16px rgba(255,45,149,.55)) drop-shadow(0 0 22px rgba(255,93,162,.35));
-    will-change:transform,opacity}
+    will-change:transform,opacity;
+    animation:emojiRise calc(var(--fd) * .5) linear infinite;
+    animation-delay:var(--fdel)}
+  @keyframes emojiRise{
+    0%{transform:translate3d(0,0,0) rotate(-7deg) scale(.96);opacity:0}
+    7%{opacity:1}
+    30%{transform:translate3d(calc(var(--fx) * -1),-34vh,0) rotate(4deg) scale(1.02);opacity:1}
+    62%{transform:translate3d(var(--fx),-68vh,0) rotate(-5deg) scale(1.06);opacity:1}
+    88%{opacity:1}
+    100%{transform:translate3d(calc(var(--fx) * -.4),-114vh,0) rotate(9deg) scale(1.1);opacity:0}
+  }
   @keyframes tapPulse{0%,100%{opacity:.45}50%{opacity:1}}
 
   /* ============ MAIN SCENE ============ */
