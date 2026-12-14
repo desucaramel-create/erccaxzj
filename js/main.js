@@ -515,10 +515,19 @@
 
   /* ================= dynamic_points: swaying ribbon tails + cords,
        and the little tag swinging on its string ================= */
+  /* the dynamic points (ribbon tails, cords, swinging tag) are
+     rebuilt every frame; they write into a reused object pool
+     instead of allocating hundreds of fresh objects per frame,
+     which was a steady source of GC jank on phones */
+  var dynPool = [], dynLen = 0;
   function dynamicPoints(t, K){
-    var out = [];
+    dynLen = 0;
     function P(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
-      out.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal, tone:tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
+      var o = dynPool[dynLen];
+      if(!o){ o = {}; dynPool[dynLen] = o; }
+      dynLen++;
+      o.x = x; o.y = y; o.z = z; o.nx = nx; o.ny = ny; o.nz = nz; o.pal = pal;
+      o.tone = tone || 0; o.two = two !== false; o.ov = ov || null; o.zb = zb || 0;
     }
     var i, j;
     var nu = Math.max(8, Math.floor(24 * K)), nv = Math.max(3, Math.floor(5 * K));
@@ -571,7 +580,7 @@
     }
     var ocH = onCone(tx + ax * hh, ty + ay * hh, 0.046);
     P(ocH[0], ty + ay * hh, ocH[1], ocH[2][0], ocH[2][1], ocH[2][2], HEART_PRINT, 0.5, false, HEART_CH, 0.06);
-    return out;
+    return dynLen;
   }
   var k; /* (loop var shared with dynamicPoints above) */
 
@@ -632,8 +641,8 @@
     }
   }
 
-  function drawPoints(list){
-    var n = list.length;
+  function drawPoints(list, n){
+    if(n === undefined) n = list.length;
     for(var i=0;i<n;i++){
       var pt = list[i];
       var xr = pt.x * cam.ca - pt.z * cam.sa;
@@ -889,7 +898,7 @@
       if(g > 0.02) rasterFlower(fl, g, t);
     }
     drawPoints(scene.pts);
-    drawPoints(dynamicPoints(t, scene.K));
+    drawPoints(dynPool, dynamicPoints(t, scene.K));
 
     /* the bow, drawn facing the viewer on the front of the cone.
        The cone is round, so the bow stays pinned to its front while
@@ -958,7 +967,8 @@
 
   function paint(){
     ctx.clearRect(0, 0, cssW, cssH);
-    ctx.font = '700 ' + fontPx.toFixed(1) + 'px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    var fs = '700 ' + fontPx.toFixed(1) + 'px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    if(fs !== paint._fs){ paint._fs = fs; ctx.font = fs; }
     ctx.textBaseline = 'top';
     var yOff = (cellH - fontPx) / 2;
     for(var r=0;r<rows;r++){
@@ -1050,13 +1060,44 @@
     { div: 4.9, maxCols: 176, kBoost: 1.7  }
   ];
   var detailLevel = 0;
+  /* Character cells are derived from the ACTUAL advance width of
+     the monospace font that ends up rendering (measured, not
+     assumed): if the webfont is still loading, or a fallback mono
+     with different metrics renders instead, an assumed cell width
+     makes every run of characters drift, overlap or spread — the
+     bouquet literally draws squished on a phone while looking fine
+     on a desktop whose font was already cached. Measuring keeps
+     the grid tiling exact, and hence the bouquet's shape, size and
+     colours identical, on every device. */
+  var fontAdvance = 0.6;
+  function measureFont(){
+    try{
+      var mc = document.createElement('canvas').getContext('2d');
+      mc.font = '700 100px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      var adv = mc.measureText('MMMMMMMMMMMMMMMM').width / 16;
+      if(adv > 30 && adv < 90) fontAdvance = adv / 100;
+    }catch(e){}
+  }
+  measureFont();
+  /* adaptive performance: a frame-cost EMA steps the render cost
+     down (device-pixel-ratio cap first, then scene point density)
+     when a device cannot hold the frame, so the frame RATE stays
+     stable at the display's rate instead of the animation
+     stuttering along at full cost */
+  var perfLevel = 0;
+  var PERF_DPR = [2, 1.5, 1.5, 1.25];
+  var PERF_K = [1, 1, 0.7, 0.55];
   function fit(){
     var w = canvas.clientWidth || (stage.clientWidth - 12);
     if(!w || w < 40) return;
     var dp = DETAIL_LEVELS[detailLevel];
-    var newCols = clamp(Math.round(w / dp.div), 48, dp.maxCols);
+    /* no oversized minimum column clamp: the grid follows the
+       width proportionally on phones exactly as on desktop, so
+       the bouquet takes the same share of the screen everywhere */
+    var newCols = clamp(Math.round(w / dp.div), 40, dp.maxCols);
     cellW = w / newCols;
-    cellH = cellW * 1.98;
+    fontPx = cellW / fontAdvance;
+    cellH = fontPx * 1.222;
     var newScale = Math.max(1, (newCols - 2) / 3.5);
     /* the grid is sized to the bouquet itself, tilt included: the
        lavender tips reach ~1.06 scale-rows above the camera centre
@@ -1064,9 +1105,8 @@
        two rows under the stems — no tall empty space */
     var newRows = Math.ceil(1.84 * newScale) + 4;
     cols = newCols; rows = newRows; scale = newScale;
-    fontPx = cellW * 1.62;
     cssW = w; cssH = Math.round(rows * cellH);
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = Math.min(window.devicePixelRatio || 1, PERF_DPR[perfLevel]);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     canvas.style.height = cssH + 'px';
@@ -1074,7 +1114,7 @@
     chars = new Uint16Array(cols * rows);
     colors = new Uint16Array(cols * rows);
     zbuf = new Float32Array(cols * rows);
-    var K = Math.round(clamp(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost, 0.6, 2.25) * 4) / 4;
+    var K = Math.round(clamp(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
   }
   /* never let an early sizing hiccup kill the whole engine: if this
@@ -1086,6 +1126,22 @@
     if(resizeQueued) return;
     resizeQueued = true;
     requestAnimationFrame(function(){ resizeQueued = false; fit(); });
+  }, {passive:true});
+  /* phones change their layout size without a classic resize far
+     more often than desktops do (URL bar collapsing, rotation):
+     watch the stage itself and refit whenever its box changes, so
+     the grid always matches the real on-screen width and nothing
+     is left squished or cut off after the chrome moves */
+  if(window.ResizeObserver){
+    var stageRO = new ResizeObserver(function(){
+      if(resizeQueued) return;
+      resizeQueued = true;
+      requestAnimationFrame(function(){ resizeQueued = false; try{ fit(); }catch(e){} });
+    });
+    stageRO.observe(stage);
+  }
+  window.addEventListener('orientationchange', function(){
+    setTimeout(function(){ try{ fit(); }catch(e){} }, 120);
   }, {passive:true});
 
   /* ================= run: the scene starts on its own at load, so the
@@ -1112,19 +1168,32 @@
     spinOn = !spinOn;
     spinStamp = now;
   }
+  var frameCost = 16, lastHintA = -1, stepCount = 0;
   function step(now){
-    if(now - lastStepAt < 12) return; /* rAF + timer both call in; don't double-paint */
+    stepCount++;
+    if(now - lastStepAt < 4) return; /* rAF and the watchdog both call in; don't double-paint */
     lastStepAt = now;
     lastFrameAt = now;
     if(!scene){ try{ fit(); }catch(e){} if(!scene) return; }
     var t = (now - startAt) / 1000;
+    var cost0 = performance.now();
     try{ renderFrame(t, currentAng(now)); }catch(e){}
+    /* adaptive quality: if the average frame cost stays high, step
+       the render cost down (see PERF_DPR / PERF_K in fit) so the
+       frame rate holds at the display's rate on weaker phones
+       instead of dropping frames at full cost */
+    frameCost = frameCost * 0.92 + (performance.now() - cost0) * 0.08;
+    if(stepCount > 90 && frameCost > 19 && perfLevel < 3){
+      perfLevel++;
+      frameCost = 16;
+      try{ fit(); }catch(e){}
+    }
     if(hintEl){
       var hintA = clamp((11.0 - t) / 2.0, 0, 1);
       if(!spinOn) hintA = Math.max(hintA, 0.9);
       var hintTxt = spinOn ? 'tap the bouquet to pause the spin' : 'spin paused — tap the bouquet to spin again';
       if(hintTxt !== lastHint){ lastHint = hintTxt; hintEl.textContent = hintTxt; }
-      hintEl.style.opacity = hintA.toFixed(2);
+      if(Math.abs(hintA - lastHintA) > 0.02){ lastHintA = hintA; hintEl.style.opacity = hintA.toFixed(2); }
     }
   }
   function frame(now){
@@ -1190,13 +1259,20 @@
   };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
-  /* the wall-clock driver: paints a frame every ~50 ms no matter what
-     animation frames are doing, so the spin, hearts, petals and
-     fireflies visibly move in any browser */
+  /* the wall-clock watchdog: requestAnimationFrame is the only
+     per-frame driver, so the page paints at the display's own rate
+     (60, 90 or 120 Hz) with every position — spin, bloom, hearts,
+     petals, fireflies — computed from wall-clock delta time. This
+     timer no longer competes with rAF every 50 ms (that double
+     driving capped the rate and jittered it); it only steps in
+     when animation frames have stalled for over ~120 ms
+     (background tabs, battery saver, screenshot-style browsers)
+     and paints one frame at the correct current angle. */
   setInterval(function(){
     if(!started || reduceMotion) return;
-    step(performance.now());
-  }, 50);
+    var now = performance.now();
+    if(now - lastFrameAt > 120) step(now);
+  }, 200);
   /* coming back to the tab: repaint at once with the current
      wall-clock angle instead of waiting for the next tick */
   document.addEventListener('visibilitychange', function(){
@@ -1207,7 +1283,16 @@
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
   });
   if(document.fonts && document.fonts.ready){
-    document.fonts.ready.then(function(){ if(reduceMotion && scene){ try{ renderFrame(6.0, 0.8); }catch(e){} } });
+    document.fonts.ready.then(function(){
+      /* the webfont has arrived: re-measure its real advance width
+         and refit, so the characters tile exactly in the font that
+         is actually rendering — on a phone whose font loaded late,
+         this is what stops the bouquet drawing squished */
+      measureFont();
+      try{ fit(); }catch(e){}
+      if(started && !reduceMotion) step(performance.now());
+      else if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
+    });
   }
 })();
 /* --- Control bar: detail / snow / replay / fullscreen ---
@@ -1385,7 +1470,6 @@
       if(snowResizeQueued) return; snowResizeQueued = true;
       requestAnimationFrame(function(){ snowResizeQueued = false; snowSize(); });
     }, {passive:true});
-    setInterval(function(){ if(snowOn) drawSnow(performance.now()); }, 50);
     snowSize();
   }
   function snowSize(){
@@ -1410,7 +1494,7 @@
   }
   function drawSnow(now){
     if(!sctx) return;
-    if(now - snowLast < 16) return;
+    if(now - snowLast < 8) return; /* 8 ms floor: snow can run at up to 120 fps too */
     snowLast = now;
     var t = now / 1000;
     sctx.clearRect(0, 0, SW, SH);
@@ -1432,6 +1516,11 @@
     requestAnimationFrame(snowFrame);
     drawSnow(now);
   }
+  /* watchdog: if animation frames stall while snow is on, keep the
+     flakes falling from the wall clock instead of freezing */
+  setInterval(function(){
+    if(snowOn && !document.hidden && performance.now() - snowLast > 200) drawSnow(performance.now());
+  }, 250);
   function toggleSnow(){
     snowOn = !snowOn;
     if(snowBtn){
@@ -1538,8 +1627,9 @@
     if(resizeQueued) return; resizeQueued = true;
     requestAnimationFrame(function(){ resizeQueued = false; size(); });
   }, {passive:true});
-  var last = 0;
+  var last = 0, lastPaint = 0;
   function tickStars(now){
+    lastPaint = now;
     var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
     last = now;
     var t = now / 1000;
@@ -1577,10 +1667,14 @@
     tickStars(now);
   }
   requestAnimationFrame(draw);
-  /* timer fallback, same trick as the bouquet loop: when animation
-     frames are throttled (occluded window, battery saver), the stars
-     still get painted from the wall clock on a plain interval */
-  setInterval(function(){ tickStars(performance.now()); }, 50);
+  /* watchdog only, same trick as the bouquet loop: when animation
+     frames stall, paint one frame from the wall clock — but never
+     compete with the live rAF loop, which used to double-paint
+     (and double-drift) the stars and waste the frame budget */
+  setInterval(function(){
+    if(document.hidden) return;
+    if(performance.now() - lastPaint > 200) tickStars(performance.now());
+  }, 250);
 })();
 /* --- Built-in soft music: starts on the tap that opens the page --- */
 (function(){
