@@ -343,7 +343,7 @@
       var el = (42 + rnd.uniform(0, 26)) * Math.PI / 180;
       var dL = [Math.cos(el) * Math.cos(azL), Math.sin(el), Math.cos(el) * Math.sin(azL)];
       var bL = basis(dL), bu = bL[0], bv = bL[1];
-      var rEnd = rnd.uniform(0.82, 0.92);
+      var rEnd = rnd.uniform(0.76, 0.85);
       var nStem = n1(14);
       for(j=0;j<nStem;j++){
         var qL = vadd(CEN, dL, 0.45 + (rEnd * 0.78 - 0.45) * j / (nStem - 1));
@@ -819,65 +819,162 @@
     }
   }
 
+  /* ================= dome silhouette enforcement =================
+     The dome's outline is enforced in SCREEN space, after every
+     bouquet part is drawn and before anything else is painted.
+     domeGeom gives the dome's ellipse on screen (centre + radii);
+     it is the same at every spin angle because the spin is around
+     the vertical axis. enforceSilhouette then:
+       - ERASES every bouquet cell outside that ellipse (and, below
+         the centre, outside the wrap cone's trapezoid): lavender
+         tips, eucalyptus and leaf points, edge-on flower discs,
+         baby's breath, sparkles — whatever the spin swings past
+         the dome's edge is clipped, so nothing can streak above
+         or beside the dome, ever.
+       - FILLS pinholes inside the dome (once the bloom finished)
+         with a neighbouring flower's character and colour, so a
+         sparse side rotating to the front cannot make the dome
+         read lopsided or hollow: the silhouette stays a full,
+         clean dome through the whole spin.
+     Background stars (z far below zero) are exempt: they are sky,
+     not bouquet. */
+  function domeGeom(){
+    var xrC = CEN[0] * cam.ca - CEN[2] * cam.sa;
+    var zrC = CEN[0] * cam.sa + CEN[2] * cam.ca;
+    var ypC = CEN[1] - PIVOT_Y;
+    var ytC = ypC * cam.ct - zrC * cam.st;
+    var ztC = ypC * cam.st + zrC * cam.ct;
+    var fC = CAM_DIST / (CAM_DIST - ztC);
+    return { fx: cam.cx + xrC * fC * cam.sxs, fy: cam.cy - ytC * fC * scale,
+             rx: 0.92 * fC * cam.sxs, ry: 0.92 * fC * scale };
+  }
+  function enforceSilhouette(t){
+    var g = domeGeom();
+    var fillOn = t > 1.5; /* only once the bloom has finished */
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      var ell = Math.abs(dyN) < 1 ? g.rx * Math.sqrt(1 - dyN * dyN) : 0;
+      var cone = 0;
+      if(row > g.fy){
+        var tt = clamp((row - g.fy) / Math.max(1, rows - g.fy), 0, 1);
+        cone = g.rx * (0.62 * (1 - tt) + 0.12 * tt);
+      }
+      var half = Math.max(ell, cone);
+      for(var col = 0; col < cols; col++){
+        var idx = row * cols + col;
+        if(chars[idx] === 32){
+          if(!fillOn) continue;
+          if(dyN < -0.98 || dyN > 0.30) continue;
+          var dxN = (col + 0.5 - g.fx) / g.rx;
+          if(dxN * dxN + dyN * dyN > 0.96) continue;
+          var nb = -1, d;
+          for(d = 1; d <= 14 && nb < 0; d++){
+            if(col - d >= 0 && chars[idx - d] !== 32 && zbuf[idx - d] > -10) nb = idx - d;
+            else if(col + d < cols && chars[idx + d] !== 32 && zbuf[idx + d] > -10) nb = idx + d;
+          }
+          for(d = 1; d <= 2 && nb < 0; d++){
+            if(row - d >= 0 && chars[idx - d * cols] !== 32 && zbuf[idx - d * cols] > -10) nb = idx - d * cols;
+            else if(row + d < rows && chars[idx + d * cols] !== 32 && zbuf[idx + d * cols] > -10) nb = idx + d * cols;
+          }
+          if(nb < 0) continue;
+          var nch = chars[nb];
+          chars[idx] = (nch === 46 || nch === 58 || nch === 45 || nch === 61 || nch === 43 ||
+                        nch === 42 || nch === 37 || nch === 64 || nch === 35) ? nch : 37;
+          colors[idx] = colors[nb];
+          zbuf[idx] = zbuf[nb];
+          continue;
+        }
+        if(zbuf[idx] < -10) continue; /* a background star: not bouquet */
+        if(Math.abs(col + 0.5 - g.fx) > half + 0.6){
+          chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
+        }
+      }
+    }
+  }
+
   /* ================= "loveu" written in the flowers =================
      The word sits across the middle of the flower head in screen
      space — like the bow, it stays facing the viewer while the
-     bouquet spins behind it. Each letter is a small 5x7 pixel glyph
-     filled with the letter itself, and a glyph cell only lands where
-     a bouquet character already sits; the cell's colour is left
-     exactly as the renderer painted it, so every letter wears the
-     colour of the flower character it replaced and the word reads
-     as part of the bouquet, not pasted on top of it. */
+     bouquet spins behind it. It is drawn LAST of all (after the
+     flowers, the silhouette pass, the baby's breath, the sparkles
+     and even the falling hearts and petals), so nothing can ever
+     cover it. The letters are big bold 5x7 glyphs drawn as solid
+     blocks — a character the flowers themselves never use, so the
+     letter shapes cannot dissolve into the bouquet's dotted
+     texture the way a shared character did — in bright shades of
+     the letters' own flower palettes. Inside the word's box the
+     bouquet behind the letters is dimmed to near-black, leaving
+     the solid bright letters standing out from it, so the word
+     reads at a glance, phone included. */
   var LOVE_GLYPHS = {
-    l: ['.##..', '.##..', '.##..', '.##..', '.##..', '.##..', '.###.'],
-    o: ['.....', '.###.', '#...#', '#...#', '#...#', '#...#', '.###.'],
-    v: ['.....', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
-    e: ['.....', '.###.', '#...#', '#####', '#....', '#...#', '.###.'],
-    u: ['.....', '#...#', '#...#', '#...#', '#...#', '#..##', '.###.']
+    l: ['##...', '##...', '##...', '##...', '##...', '##...', '#####'],
+    o: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+    v: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+    e: ['#####', '##...', '##...', '####.', '##...', '##...', '#####'],
+    u: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.']
   };
+  /* each letter wears one of the bouquet's own flower palettes:
+     rose red, sakura, sunflower, peach rose, aster */
+  var LOVE_PALS = [ROSE_RED, SAKURA_PAL, SUN_PETAL, ROSE_PEACH, ASTER];
   var LOVE_WORD = 'loveu';
   function drawLoveWord(){
-    var cen = project(0, 0.50, 0);
-    var wordRows = clamp(Math.round(rows * 0.19), 9, 18);
-    /* glyph pixels are kept roughly square on screen (a cell is
-       about twice as tall as it is wide), and the word never grows
-       wider than the flower head itself */
-    var wordCols = Math.round(wordRows * (29 / 7) * (cellH / cellW));
-    var maxW = Math.floor(cols * 0.74);
-    if(wordCols > maxW) wordCols = maxW;
-    if(wordCols < 20) return;
-    var r0 = Math.round(cen[1] - wordRows / 2);
-    var c0 = Math.round(cen[0] - wordCols / 2);
-    for(var r = 0; r < wordRows; r++){
-      var row = r0 + r;
+    var g = domeGeom();
+    var cen = project(0, 0.36, 0);
+    var Hr = clamp(Math.round(rows * 0.38), 10, 20);
+    var Wc = Math.round(Hr * (29 / 7) * (cellH / cellW));
+    var maxW = Math.floor(cols * 0.94);
+    if(Wc > maxW) Wc = maxW;
+    var r0 = Math.round(cen[1] - Hr / 2);
+    /* never wider than the dome itself at the word's top edge, so
+       the outer letters never float in empty air off the bouquet */
+    var dyT = (r0 + 0.5 - g.fy) / g.ry;
+    var halfTop = g.rx * Math.sqrt(Math.max(0, 1 - dyT * dyT));
+    if(Wc > Math.floor(2 * halfTop * 0.97)) Wc = Math.floor(2 * halfTop * 0.97);
+    if(Wc < 22 || Hr < 7) return;
+    var c0 = Math.round(cen[0] - Wc / 2);
+    function glyphAt(r, c){
+      var gy = Math.floor(r / Hr * 7); if(gy > 6) gy = 6;
+      var gx = Math.floor(c / Wc * 29);
+      var li = Math.floor(gx / 6); if(li > 4) return -1;
+      var gc = gx - li * 6; if(gc > 4) return -1;
+      return LOVE_GLYPHS[LOVE_WORD.charAt(li)][gy].charAt(gc) === '#' ? li : -1;
+    }
+    var r, c, row, col, idx;
+    /* soft edge: dim the flowers in the one-cell ring just
+       outside the word's box, so the dimmed window behind the
+       letters does not cut into the bouquet with a hard edge */
+    for(r = -1; r <= Hr; r++){
+      row = r0 + r;
       if(row < 0 || row >= rows) continue;
-      var grow = Math.min(6, Math.floor(r / wordRows * 7));
-      for(var c = 0; c < wordCols; c++){
-        var col = c0 + c;
+      for(c = -1; c <= Wc; c++){
+        if(r >= 0 && r < Hr && c >= 0 && c < Wc) continue; /* the box itself is handled below */
+        col = c0 + c;
         if(col < 0 || col >= cols) continue;
-        var gx = Math.floor(c / wordCols * 29);
-        var li = Math.floor(gx / 6);
-        if(li >= LOVE_WORD.length) continue;
-        var gc = gx - li * 6;
-        if(gc > 4) continue; /* the one-cell gap between letters */
-        var letter = LOVE_WORD.charAt(li);
-        if(LOVE_GLYPHS[letter][grow].charAt(gc) !== '#') continue;
-        var idx = row * cols + col;
-        if(chars[idx] === 32){
-          /* a pinhole in the flowers: borrow the colour of the
-             bouquet cell right beside it, so the letter stays one
-             unbroken shape — still wearing flower colours only,
-             never a colour of its own. True empty air (no bouquet
-             cell beside it) is skipped, as before. */
-          var nb = -1;
-          if(col > 0 && chars[idx - 1] !== 32) nb = idx - 1;
-          else if(col < cols - 1 && chars[idx + 1] !== 32) nb = idx + 1;
-          else if(row > 0 && chars[idx - cols] !== 32) nb = idx - cols;
-          else if(row < rows - 1 && chars[idx + cols] !== 32) nb = idx + cols;
-          if(nb < 0) continue; /* empty air: not part of the bouquet */
-          colors[idx] = colors[nb];
-        }
-        chars[idx] = letter.charCodeAt(0); /* colour untouched on purpose */
+        idx = row * cols + col;
+        if(chars[idx] !== 32) colors[idx] = 235;
+      }
+    }
+    /* the word itself: every glyph cell becomes a solid block in
+       a bright shade of that letter's flower palette, and every
+       other bouquet cell inside the box is dimmed to near-black,
+       so the block letters stand out solid against a quiet dark
+       backdrop and read instantly — no dependence on a flower
+       character happening to sit underneath, so the word can
+       never come out broken */
+    for(r = 0; r < Hr; r++){
+      row = r0 + r;
+      if(row < 0 || row >= rows) continue;
+      for(c = 0; c < Wc; c++){
+        col = c0 + c;
+        if(col < 0 || col >= cols) continue;
+        var dxN = (col + 0.5 - g.fx) / g.rx, dyN = (row + 0.5 - g.fy) / g.ry;
+        if(dxN * dxN + dyN * dyN > 1.04) continue; /* stay on the bouquet */
+        idx = row * cols + col;
+        var li = glyphAt(r, c);
+        if(li < 0){ if(chars[idx] !== 32) colors[idx] = 235; continue; }
+        var hv = ((r * 7 + c * 3 + li * 11) % 10) / 10;
+        chars[idx] = 9608; /* full block: a character the flowers never use */
+        colors[idx] = palAt(0.70 + 0.28 * hv, LOVE_PALS[li]);
       }
     }
   }
@@ -933,28 +1030,9 @@
       cam.ca = saveCa; cam.sa = saveSa;
     }
 
-    /* "loveu" spelled out of the bouquet's own characters, across
-       the middle of the flowers, in the colours they already wear */
-    drawLoveWord();
-
-    /* falling hearts and drifting petals, drawn LAST in screen space
-       (z forced to the front) so they travel visibly down across the
-       bouquet instead of hiding behind it: at these speeds each one
-       crosses the whole grid in about 3-4 seconds, swaying as it
-       falls, so the motion is obvious within a couple of seconds. */
-    for(i=0;i<hearts.length;i++){
-      var hh2 = hearts[i];
-      var hcol2 = Math.floor((hh2[0] + 0.06 * Math.sin(t * 1.6 + hh2[3])) * cols) % cols;
-      if(hcol2 < 0) hcol2 += cols;
-      plot(hcol2, Math.floor(fmod1(hh2[1] + t * hh2[2]) * rows), 1e6, 9829, hh2[4]);
-    }
-    for(i=0;i<petals.length;i++){
-      var pp = petals[i];
-      var pcol2 = Math.floor((pp[0] + 0.10 * Math.sin(t * 1.3 + pp[3])) * cols) % cols;
-      if(pcol2 < 0) pcol2 += cols;
-      plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
-    }
-
+    /* baby's breath, sparkles and fireflies are drawn now, BEFORE
+       the silhouette pass, so any of them the spin swings past the
+       dome's edge is clipped along with everything else */
     var show = clamp((t - 1.0) / 1.2, 0, 1);
     if(show > 0){
       for(i=0;i<scene.babies.length;i++){
@@ -983,6 +1061,34 @@
         }
       }
     }
+
+    /* the dome silhouette: clip everything outside it and fill the
+       pinholes inside it, so the dome's edge stays clean and round
+       at every spin angle, with nothing streaking above it */
+    enforceSilhouette(t);
+
+    /* falling hearts and drifting petals, drawn in screen space
+       (z forced to the front) so they travel visibly down across the
+       bouquet instead of hiding behind it: at these speeds each one
+       crosses the whole grid in about 3-4 seconds, swaying as it
+       falls, so the motion is obvious within a couple of seconds. */
+    for(i=0;i<hearts.length;i++){
+      var hh2 = hearts[i];
+      var hcol2 = Math.floor((hh2[0] + 0.06 * Math.sin(t * 1.6 + hh2[3])) * cols) % cols;
+      if(hcol2 < 0) hcol2 += cols;
+      plot(hcol2, Math.floor(fmod1(hh2[1] + t * hh2[2]) * rows), 1e6, 9829, hh2[4]);
+    }
+    for(i=0;i<petals.length;i++){
+      var pp = petals[i];
+      var pcol2 = Math.floor((pp[0] + 0.10 * Math.sin(t * 1.3 + pp[3])) * cols) % cols;
+      if(pcol2 < 0) pcol2 += cols;
+      plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
+    }
+
+    /* "loveu" drawn LAST of all, over the finished bouquet, so no
+       flower, sparkle, heart or petal can ever cover a letter */
+    drawLoveWord();
+
     paint();
   }
 
