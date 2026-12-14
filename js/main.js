@@ -1,84 +1,1019 @@
-/* --- The ASCII bouquet: dense rows of tiny colored terminal characters,
-       wide and rounded at the top, narrowing down to one thin green stem.
-       Green + purple on top, warm orange-yellow in the middle,
-       pink + magenta taking over the lower half. --- */
+/* --- The bouquet: a faithful browser port of bouqet.py v2 by
+       Red Ivan Clay (github.com/snappytappyy/probable-waffle).
+       The same software renderer as the program: a 3D point scene —
+       27 flowers on a dome (8 roses, 5 daisies/asters, 5 sakura,
+       4 tulips, 3 lilies, 2 sunflowers) plus 3 round hydrangea
+       clusters, leaves, lavender, eucalyptus and baby's breath,
+       over a paper wrap cone with printed hearts, tissue paper, a
+       ribbon with a bow, swaying tails and a swinging tag — projected
+       with perspective into a character grid with a z-buffer and
+       per-cell lighting, painted on canvas. Flowers bloom one by one
+       (ease-out-back, staggered like the program), then the whole
+       bouquet spins continuously at a slight tilt. Tapping the
+       bouquet pauses/resumes the spin, like the space key.
+       Messages type letter by letter at 28 chars/sec, like the
+       program: her quote, then the sunshine quote, then her quote
+       again, held. Falling hearts, drifting petals, twinkling
+       stars and circling fireflies included, same counts. --- */
 (function(){
-  var pre = document.getElementById('bouquet');
-  if(!pre) return;
-  var CHARS = ['*','@','#','%','+','=','*','#','*','+'];
-  var ZONES = [
-    ['#4ade80','#22c55e','#86efac','#a78bfa','#c084fc','#7c3aed','#ffffff'],
-    ['#fbbf24','#f59e0b','#f97316','#fb923c','#ef4444','#facc15','#ffffff'],
-    ['#f472b6','#ec4899','#e879f9','#f9a8c9','#ff2d95','#f43f5e','#ffffff','#db2777']
-  ];
-  var WIDTHS = [18,26,32,38,42,45,47,48,48,47,46,44,42,40,38,36,33,30,27,24,21,18,15,12,10,8,6,4];
-  var MAXW = 48;
-  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-  function zoneFor(t){
-    if(t < 0.28) return 0;
-    if(t < 0.58) return 1;
-    return 2;
-  }
-  /* Build every row up front and show them all at once: the bouquet is
-     complete from the very first frame and its shape never changes.
-     Each character also gets its own depth (--z): the middle of the
-     bouquet sits closest to the viewer, the edges fall back. */
-  var rowsHtml = [];
-  var rowsText = [];
-  for(var r=0; r<WIDTHS.length; r++){
-    var w = WIDTHS[r];
-    var t = r / (WIDTHS.length - 1);
-    var pad = Math.round((MAXW - w) / 2);
-    var rowHtml = ' '.repeat(pad);
-    var rowText = ' '.repeat(pad);
-    for(var c=0; c<w; c++){
-      var z = zoneFor(t);
-      /* soften the zone borders: sometimes borrow a color from the zone next door */
-      if(Math.random() < 0.16){
-        if(z === 0 && Math.random() < 0.5) z = 1;
-        else if(z === 1) z = Math.random() < 0.5 ? 0 : 2;
-        else if(z === 2 && Math.random() < 0.4) z = 1;
-      }
-      /* a little radial warmth: the very center glows warmer */
-      var centerDist = Math.abs(c - w/2) / Math.max(w/2, 1);
-      if(centerDist < 0.35 && t > 0.2 && t < 0.62 && Math.random() < 0.3) z = 1;
-      var color = pick(ZONES[z]);
-      var dur = (2.2 + Math.random()*2.4).toFixed(2);
-      var del = (Math.random()*3).toFixed(2);
-      var ch = pick(CHARS);
-      /* depth: center chars pop toward the viewer, edges recede */
-      var depth = Math.round((1 - centerDist) * (1 - Math.abs(t - 0.42)) * 22);
-      rowHtml += '<span class="ch" style="color:'+color+';--z:'+depth+'px;--td:'+dur+'s;--tdel:-'+del+'s">'+ch+'</span>';
-      rowText += ch;
-    }
-    rowsHtml.push(rowHtml);
-    rowsText.push(rowText);
-  }
-  /* the stem: short, thin, green, bottom center */
-  var stemRows = ['|||','|||',' | ',' | '];
-  for(var s=0; s<stemRows.length; s++){
-    var row = stemRows[s];
-    var spad = Math.round((MAXW - row.length) / 2);
-    var sHtml = ' '.repeat(spad);
-    var sText = ' '.repeat(spad);
-    for(var sc=0; sc<row.length; sc++){
-      sText += row[sc];
-      if(row[sc] === ' '){ sHtml += ' '; continue; }
-      var sdur = (2.6 + Math.random()*2).toFixed(2);
-      var sdel = (Math.random()*3).toFixed(2);
-      sHtml += '<span class="ch stem-ch" style="--z:6px;--td:'+sdur+'s;--tdel:-'+sdel+'s">'+row[sc]+'</span>';
-    }
-    rowsHtml.push(sHtml);
-    rowsText.push(sText);
-  }
-  pre.innerHTML = rowsHtml.map(function(h){ return '<span class="b-row">'+h+'</span>'; }).join('');
-  /* the extrusion ghosts get the same bouquet as plain dark text */
-  var ghostText = rowsText.join('\n');
-  document.querySelectorAll('.bouquet-ghost').forEach(function(g){ g.textContent = ghostText; });
+  var canvas = document.getElementById('bouquetCanvas');
+  var stage = document.getElementById('bouquetStage');
+  var typedEl = document.getElementById('typedQuote');
+  var hintEl = document.getElementById('spinHint');
+  if(!canvas || !stage) return;
+  var ctx = canvas.getContext('2d');
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* Nothing to start or reveal: the bouquet rendered above is already
-     complete and fully visible. Its only motion is the CSS twinkle on
-     each character — a gentle shimmer of brightness, like the video. */
+  /* ---------- xterm 256-colour palette -> css rgb ---------- */
+  var RGB = [];
+  (function(){
+    var base = [[0,0,0],[128,0,0],[0,128,0],[128,128,0],[0,0,128],[128,0,128],[0,128,128],[192,192,192],
+                [128,128,128],[255,0,0],[0,255,0],[255,255,0],[0,0,255],[255,0,255],[0,255,255],[255,255,255]];
+    var lv = [0,95,135,175,215,255], i, r, g, b;
+    for(i=0;i<16;i++) RGB.push(base[i]);
+    for(r=0;r<6;r++) for(g=0;g<6;g++) for(b=0;b<6;b++) RGB.push([lv[r],lv[g],lv[b]]);
+    for(i=0;i<24;i++){ var v = 8 + 10*i; RGB.push([v,v,v]); }
+    for(i=0;i<256;i++) RGB[i] = 'rgb(' + RGB[i][0] + ',' + RGB[i][1] + ',' + RGB[i][2] + ')';
+  })();
+
+  /* ---------- seeded rng (the program seeds random.Random(21)) ---------- */
+  function makeRng(seed){
+    var a = seed >>> 0;
+    function next(){
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    return {
+      random: next,
+      uniform: function(lo, hi){ return lo + (hi - lo) * next(); },
+      gauss: function(){
+        var u = 0, v = 0;
+        while(u === 0) u = next();
+        while(v === 0) v = next();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      },
+      choice: function(arr){ return arr[Math.floor(next() * arr.length)]; }
+    };
+  }
+
+  /* ---------- constants, straight from bouqet.py ---------- */
+  var SPIN_SPEED = 0.55, TILT = 0.30, CAM_DIST = 4.0, TYPE_CPS = 28.0;
+  var NUM_HEARTS = 16, NUM_PETALS = 26;
+  var HEART_CH = '♥';
+  var SHADE = '.:-=+*%@', PETAL_SHADE = '.:+*#%', CORE_SHADE = '.:-=+*';
+  var PETAL_CHARS = [',', "'", '`', '.'];
+  var PIVOT_Y = 0.22, TOP_Y = 1.06, INV_2PI = 1 / (2 * Math.PI), AMBIENT = 0.34;
+  var LX = -0.45, LY = 0.6, LZ = 0.66;
+  (function(){ var n = Math.sqrt(LX*LX + LY*LY + LZ*LZ); LX /= n; LY /= n; LZ /= n; })();
+  var CEN = [0, 0.14, 0], DOME = 0.68, CORE_R = 0.50, NECK = [0, -0.10, 0], STEM_CUT = 0.24;
+  var Y0 = -0.30, Y1 = 0.30, R0 = 0.05, R1 = 0.44, KC = (R1 - R0) / (Y1 - Y0), BY = -0.06;
+  var ROSE = 0, SUN = 1, DAISY = 2, SAKURA = 3, LILY = 4, TULIP = 5, HYDRA = 6;
+  var RADIAL = [1.0, 0.99, 0.98, 1.0, 1.04, 1.10, 0.96];
+  var NTAB = 96;
+
+  var DAISY_WHITE = [244,248,251,254,255,231], ASTER = [54,97,103,140,183,189];
+  var ROSE_RED = [52,88,125,161,197,204,211], ROSE_BLUSH = [95,132,175,181,217,224,231];
+  var ROSE_PEACH = [130,166,172,209,215,216,223], ROSE_LAV = [54,97,103,140,147,183,189];
+  var ROSE_CORAL = [88,124,160,166,203,209,216], SUN_PETAL = [130,172,178,214,220,227];
+  var SUN_CENTER = [52,58,94,94,130,136], GOLD_CENTER = [94,136,178,214,220];
+  var SAKURA_PAL = [132,168,175,211,218,224,231], SAKURA_CENTER = [89,125,162,198,223];
+  var LILY_PINK = [89,125,161,205,211,218,225], LILY_WHITE = [138,181,187,224,230,231];
+  var LILY_CENTER = [100,136,172,214,220], TULIP_RED = [52,88,124,160,196,203];
+  var TULIP_PINK = [132,168,205,211,218,225], TULIP_YELLOW = [136,178,214,220,226,229];
+  var TULIP_PURPLE = [54,91,97,134,140,183], BLUE = [61,68,69,75,111,117,153];
+  var LAVENDER = [54,55,97,98,134,140,183], GREENS = [22,28,28,34,35,71,77,114];
+  var EUCALYPTUS = [22,28,29,35,65,72,107,108,114], CORE_GREEN = [22,22,23,28,29,34];
+  var PAPER_PINK = [95,132,168,174,211,217,224], PAPER_LAV = [97,103,140,146,183,189,225];
+  var PAPER_CREAM = [101,137,144,180,187,223,230,231], TISSUE = [138,175,181,218,224,225,231];
+  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [52,88,124,160,197,204,217,231];
+  var HEART_PRINT = [89,125,161,197], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
+  var CUT_END = [151,187,230], HEART_COLORS = [161,197,204,205,211,218], PETAL_COLORS = [175,211,217,218,224,225];
+
+  var SPEC = [];
+  SPEC[ROSE]   = [0.0, 0.50, 0.0, 0.45, 0, null];
+  SPEC[SUN]    = [0.46, 0.50, 0.20, 0.10, 18, SUN_CENTER];
+  SPEC[DAISY]  = [0.30, 0.62, 0.15, 0.10, 13, GOLD_CENTER];
+  SPEC[SAKURA] = [0.13, 0.56, 0.35, 0.05, 5, SAKURA_CENTER];
+  SPEC[LILY]   = [0.15, 0.50, 0.50, 0.10, 6, LILY_CENTER];
+
+  var LEAF_OFFS = [[-0.7,0],[-0.3,-0.45],[-0.3,0],[-0.3,0.45],[0.1,-0.5],[0.1,0],[0.1,0.5],[0.5,0]];
+
+  function fmod1(x){ return x - Math.floor(x); }
+  function clamp(x, lo, hi){ return x < lo ? lo : (x > hi ? hi : x); }
+  function norm(v){
+    var m = Math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]) || 1.0;
+    return [v[0]/m, v[1]/m, v[2]/m];
+  }
+  function cross(a, b){ return [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]]; }
+  function basis(axis){
+    var helper = Math.abs(axis[1]) < 0.9 ? [0,1,0] : [1,0,0];
+    var u = norm(cross(helper, axis));
+    return [u, cross(axis, u)];
+  }
+  function vadd(p, d, k){ return [p[0] + d[0]*k, p[1] + d[1]*k, p[2] + d[2]*k]; }
+  function vdist(a, b){
+    var dx = a[0]-b[0], dy = a[1]-b[1], dz = a[2]-b[2];
+    return Math.sqrt(dx*dx + dy*dy + dz*dz);
+  }
+  function easeOutBack(x){
+    x = clamp(x, 0, 1);
+    var c1 = 1.70158, c3 = c1 + 1.0, u = x - 1;
+    return 1 + c3*u*u*u + c1*u*u;
+  }
+  function coneR(y){ return Math.max(R0, R0 + KC * (y - Y0)); }
+  function onCone(xo, y, lift){
+    var rad = coneR(y);
+    var phi = clamp(xo / rad, -1.5, 1.5);
+    var sp = Math.sin(phi), cp = Math.cos(phi);
+    return [rad * sp, rad * cp + lift, norm([sp, -KC, cp])];
+  }
+  function palAt(b, pal){ return pal[clamp(Math.floor(b * pal.length), 0, pal.length - 1)]; }
+  function rot(v, ca, sa, ct, st){
+    var xr = v[0]*ca - v[2]*sa;
+    var zr = v[0]*sa + v[2]*ca;
+    return [xr, v[1]*ct - zr*st, v[1]*st + zr*ct];
+  }
+
+  /* petal outline (reach) and shading (tone) around a flower */
+  function makeTables(kind, petals){
+    var reach = [], tone = [];
+    for(var i=0;i<NTAB;i++){
+      var ph = (i + 0.5) / NTAB * 2 * Math.PI;
+      var r = 1.0, tn = 0.0;
+      if(kind === ROSE){
+        r = 0.90 + 0.10 * Math.cos(5 * ph);
+      } else if(kind === DAISY || kind === SUN){
+        var c = Math.abs(Math.cos(petals * ph / 2));
+        r = kind === DAISY ? 0.34 + 0.66 * Math.pow(c, 1.2) : 0.52 + 0.48 * Math.pow(c, 0.7);
+        tn = 0.14 * (c - 0.5);
+      } else if(kind === SAKURA){
+        var pa = fmod1(ph * 5 / (2 * Math.PI));
+        r = 0.64 + 0.36 * Math.pow(Math.max(0, Math.sin(Math.PI * pa)), 0.6);
+        var dn = Math.abs(pa - 0.5);
+        if(dn < 0.07) r -= 0.18 * (1 - dn / 0.07);
+        tn = -0.20 * Math.exp(-Math.pow((pa - 0.5) / 0.09, 2));
+      } else if(kind === LILY){
+        r = 0.28 + 0.72 * Math.pow(Math.abs(Math.cos(3 * ph)), 1.6);
+        tn = -0.22 * Math.exp(-Math.pow(Math.sin(3 * ph) / 0.22, 2));
+      }
+      reach.push(r); tone.push(tn);
+    }
+    return [reach, tone];
+  }
+
+  function Flower(kind, pos, axis, pal, R, seed, delay){
+    this.kind = kind; this.pos = pos; this.axis = axis; this.pal = pal; this.R = R;
+    this.seed = seed; this.delay = delay;
+    var bs = basis(axis);
+    this.u = bs[0]; this.v = bs[1];
+    var spec = SPEC[kind] || [0.0, 0.5, 0.0, 0.0, 0, null];
+    this.cr = spec[0]; this.base = spec[1]; this.slope = spec[2]; this.cup = spec[3]; this.cpal = spec[5];
+    var tables = makeTables(kind, spec[4]);
+    this.reach = tables[0]; this.tone = tables[1];
+  }
+
+  /* ================= build_scene ================= */
+  function buildScene(K){
+    var rnd = makeRng(21);
+    function n1(n){ return Math.max(3, Math.floor(n * K)); }
+    var pts = [];
+    function P(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
+      pts.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal,
+                tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
+    }
+    var twoPi = 2 * Math.PI;
+    var i, j, k;
+
+    /* the wish list: 8 roses, 2 sunflowers, 3 lilies, 5 sakura,
+       5 daisies/asters, 4 tulips, 3 hydrangea */
+    var wish = [];
+    [ROSE_RED, ROSE_BLUSH, ROSE_PEACH, ROSE_LAV, ROSE_CORAL, ROSE_BLUSH, ROSE_RED, ROSE_PEACH].forEach(function(p){ wish.push([ROSE, p, 0.175]); });
+    wish.push([SUN, SUN_PETAL, 0.21]); wish.push([SUN, SUN_PETAL, 0.20]);
+    [LILY_PINK, LILY_WHITE, LILY_PINK].forEach(function(p){ wish.push([LILY, p, 0.185]); });
+    for(i=0;i<5;i++) wish.push([SAKURA, SAKURA_PAL, 0.135]);
+    for(i=0;i<4;i++) wish.push([DAISY, DAISY_WHITE, 0.125]);
+    wish.push([DAISY, ASTER, 0.125]);
+    [TULIP_RED, TULIP_PINK, TULIP_YELLOW, TULIP_PURPLE].forEach(function(p){ wish.push([TULIP, p, 0.13]); });
+    for(i=0;i<3;i++) wish.push([HYDRA, BLUE, 0.11]);
+
+    /* place the flowers on the dome, biggest first, no overlaps */
+    var order = wish.map(function(_, idx){ return idx; }).sort(function(a, b){ return wish[b][2] - wish[a][2]; });
+    var placed = [], slots = [];
+    var shi = Math.sin(86 * Math.PI / 180);
+    order.forEach(function(idx){
+      var kind = wish[idx][0], pal = wish[idx][1], R = wish[idx][2];
+      var slo = Math.sin((kind === TULIP ? 40 : 12) * Math.PI / 180);
+      var factor = 0.82, pos = null, d = null;
+      for(var attempt=0; attempt<480; attempt++){
+        if(attempt && attempt % 80 === 0) factor *= 0.92;
+        var s = rnd.uniform(slo, shi);
+        var c = Math.sqrt(1 - s*s);
+        var az = rnd.uniform(0, twoPi);
+        d = [c * Math.cos(az), s, c * Math.sin(az)];
+        pos = vadd(CEN, d, DOME * RADIAL[kind] * rnd.uniform(0.97, 1.04));
+        var ok = true;
+        for(var q=0;q<placed.length;q++){
+          if(vdist(pos, placed[q][0]) < factor * (R + placed[q][1])){ ok = false; break; }
+        }
+        if(ok) break;
+      }
+      placed.push([pos, R]);
+      slots.push([kind, pal, R, pos, d]);
+    });
+    slots.sort(function(a, b){ return a[4][1] - b[4][1]; });
+
+    /* stems down to the neck, hydrangea clusters, flower objects */
+    var flowers = [];
+    slots.forEach(function(slot, rank){
+      var kind = slot[0], pal = slot[1], R = slot[2], pos = slot[3], d = slot[4];
+      var axis = norm([d[0] + rnd.uniform(-0.18, 0.18), d[1] + rnd.uniform(-0.08, 0.20), d[2] + rnd.uniform(-0.18, 0.18)]);
+      var base = vadd(pos, axis, -0.03);
+      if(base[1] > STEM_CUT){
+        var tcut = (base[1] - STEM_CUT) / (base[1] - NECK[1]);
+        var ns = n1(22);
+        for(j=0;j<ns;j++){
+          var tt = tcut * j / (ns - 1);
+          P(base[0] + (NECK[0]-base[0])*tt, base[1] + (NECK[1]-base[1])*tt, base[2] + (NECK[2]-base[2])*tt,
+            axis[0], 0, axis[2], GREENS, -0.25, true, null, 0);
+        }
+      }
+      if(kind === HYDRA){
+        var nh = n1(70);
+        for(j=0;j<nh;j++){
+          var v = norm([rnd.gauss(), rnd.gauss(), rnd.gauss()]);
+          var q = vadd(pos, v, R * rnd.uniform(0.78, 1.0));
+          P(q[0], q[1], q[2], v[0], v[1], v[2], BLUE, rnd.uniform(-0.1, 0.12), false, rnd.choice(['*','o','+','*']), 0);
+        }
+        return;
+      }
+      flowers.push(new Flower(kind, pos, axis, pal, R, rnd.uniform(0, 6.28),
+                              0.45 + rank * 0.085 + rnd.uniform(0, 0.12)));
+    });
+
+    /* eucalyptus sprays with little leaves */
+    function leaf(q, e, f, ln, wd, tone){
+      var n = norm(cross(e, f));
+      for(var li=0; li<LEAF_OFFS.length; li++){
+        var a = LEAF_OFFS[li][0], b = LEAF_OFFS[li][1];
+        P(q[0] + e[0]*a*ln + f[0]*b*wd, q[1] + e[1]*a*ln + f[1]*b*wd, q[2] + e[2]*a*ln + f[2]*b*wd,
+          n[0], n[1], n[2], EUCALYPTUS, tone - 0.10 + 0.10*a - 0.05*Math.abs(b), true, null, 0);
+      }
+    }
+    for(i=0;i<10;i++){
+      var az2 = (i + rnd.uniform(0, 0.8)) / 10 * twoPi;
+      var c2 = Math.cos(az2), s2 = Math.sin(az2);
+      var dd = norm([c2, rnd.uniform(0.15, 0.7), s2]);
+      var side = [-s2, 0, c2];
+      var bs = [0.30 * c2, 0.27, 0.30 * s2];
+      var Ls = rnd.uniform(0.42, 0.58), droop = rnd.uniform(0.10, 0.22);
+      var sp = (function(bs, dd, Ls, droop){
+        return function(u){ return [bs[0] + dd[0]*Ls*u, bs[1] + dd[1]*Ls*u - droop*u*u, bs[2] + dd[2]*Ls*u]; };
+      })(bs, dd, Ls, droop);
+      var nst = n1(12);
+      for(j=0;j<nst;j++){
+        var p = sp(j / (nst - 1));
+        P(p[0], p[1], p[2], c2, 0.3, s2, EUCALYPTUS, -0.2, true, null, 0);
+      }
+      for(k=0;k<6;k++){
+        var u = 0.28 + 0.12 * k;
+        var pA = sp(u), pB = sp(Math.min(1, u + 0.05));
+        var tang = norm([pB[0]-pA[0], pB[1]-pA[1], pB[2]-pA[2]]);
+        [-1, 1].forEach(function(sgn){
+          var e = norm([tang[0] + side[0]*sgn*0.9, tang[1], tang[2] + side[2]*sgn*0.9]);
+          var f = norm(cross(e, [0,1,0]));
+          if(f[0] === 0 && f[1] === 0 && f[2] === 0) f = basis(e)[0];
+          leaf(vadd(pA, e, 0.03), e, f, 0.062 - 0.012 * k / 5, 0.034, rnd.uniform(-0.08, 0.08));
+        });
+      }
+    }
+
+    /* big leaves */
+    for(i=0;i<8;i++){
+      var a3 = (i + 0.5) / 8 * twoPi + rnd.uniform(-0.1, 0.1);
+      var c3 = Math.cos(a3), s3 = Math.sin(a3);
+      var base3 = [0.30 * c3, 0.27, 0.30 * s3];
+      var d3 = norm([c3, 0.30 + rnd.uniform(-0.1, 0.15), s3]);
+      var side3 = [-s3, 0, c3];
+      var n3 = norm(cross(side3, d3));
+      var Ll = rnd.uniform(0.30, 0.40), W = 0.075;
+      var nu = n1(24), nv = n1(9) | 1;
+      for(var ti=0; ti<nu; ti++){
+        var tl = ti / (nu - 1);
+        var wid = W * Math.sin(Math.PI * Math.pow(tl, 0.85)) * (1 + 0.10 * Math.sin(26 * tl));
+        for(var wi=0; wi<nv; wi++){
+          var w = wi / (nv - 1) * 2 - 1;
+          var rib = wi === Math.floor(nv / 2) ? 0.22 : 0.0;
+          P(base3[0] + d3[0]*Ll*tl + side3[0]*wid*w + n3[0]*0.03*w*w,
+            base3[1] + d3[1]*Ll*tl - 0.16*tl*tl + n3[1]*0.03*w*w,
+            base3[2] + d3[2]*Ll*tl + side3[2]*wid*w + n3[2]*0.03*w*w,
+            n3[0], n3[1], n3[2], GREENS, rib - 0.28 - 0.15 * Math.abs(w), true, null, 0);
+        }
+      }
+    }
+
+    /* lavender sprigs */
+    for(i=0;i<7;i++){
+      var azL = i / 7 * twoPi + rnd.uniform(-0.3, 0.3);
+      var el = (48 + rnd.uniform(0, 32)) * Math.PI / 180;
+      var dL = [Math.cos(el) * Math.cos(azL), Math.sin(el), Math.cos(el) * Math.sin(azL)];
+      var bL = basis(dL), bu = bL[0], bv = bL[1];
+      var rEnd = rnd.uniform(0.95, 1.07);
+      var nStem = n1(14);
+      for(j=0;j<nStem;j++){
+        var qL = vadd(CEN, dL, 0.45 + (rEnd * 0.78 - 0.45) * j / (nStem - 1));
+        P(qL[0], qL[1], qL[2], dL[0], 0, dL[2], GREENS, -0.1, true, null, 0);
+      }
+      var nb = n1(16);
+      for(j=0;j<nb;j++){
+        var rr = rEnd * 0.76 + (rEnd - rEnd * 0.76) * j / (nb - 1);
+        for(k=0;k<3;k++){
+          var angK = k / 3 * twoPi + j * 1.7;
+          var off = 0.013 * (1 - 0.5 * j / nb);
+          var q2 = vadd(vadd(vadd(CEN, dL, rr), bu, off * Math.cos(angK)), bv, off * Math.sin(angK));
+          P(q2[0], q2[1], q2[2], dL[0], dL[1], dL[2], LAVENDER, rnd.uniform(-0.1, 0.12), false, k ? ';' : ':', 0.01);
+        }
+      }
+    }
+
+    /* the paper wrap cone */
+    var rings = n1(52);
+    for(i=0;i<rings;i++){
+      var tw = i / (rings - 1);
+      var rw = R0 + (R1 - R0) * tw;
+      var cnt = Math.max(10, Math.floor(170 * rw * K));
+      for(j=0;j<cnt;j++){
+        var ph = (j + rnd.random() * 0.9) / cnt * twoPi;
+        var cw = Math.cos(ph), sw = Math.sin(ph);
+        var cuff = tw > 0.9;
+        var rrw = rw * (1.0 + 0.05 * (0.3 + 0.7 * tw) * Math.sin(7 * ph + 1.3 * tw));
+        if(cuff) rrw *= 1.0 + 0.08 * (tw - 0.9) / 0.1;
+        var yw = Y0 + (Y1 - Y0) * tw + 0.045 * (Math.abs(Math.sin(5 * ph + 0.3)) - 0.55) * Math.pow(tw, 4);
+        var dw = fmod1(ph - (0.7 + 2.1 * tw) + Math.PI + twoPi) - Math.PI;
+        var toneW = 0.30 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.14 * (1 - tw);
+        var palW;
+        if(cuff){ palW = PAPER_CREAM; toneW += 0.10; }
+        else if(Math.abs(dw) < 0.55){
+          palW = PAPER_LAV;
+          if(Math.abs(Math.abs(dw) - 0.55) < 0.05) toneW += 0.30;
+        } else palW = PAPER_PINK;
+        var nw = norm([cw, -KC, sw]);
+        P(rrw * cw, yw, rrw * sw, nw[0], nw[1], nw[2], palW, toneW, true, null, 0);
+      }
+    }
+
+    /* little hearts printed on the wrap */
+    for(k=0;k<7;k++){
+      var th2 = 0.14 + 0.11 * k;
+      var rh = R0 + (R1 - R0) * th2;
+      var cntH = Math.max(5, Math.floor(rh * 17 * K));
+      for(j=0;j<cntH;j++){
+        var phH = (j + 0.5 * (k % 2)) / cntH * twoPi;
+        var dH = fmod1(phH - (0.7 + 2.1 * th2) + Math.PI + twoPi) - Math.PI;
+        if(Math.abs(dH) < 0.68) continue;
+        var cH = Math.cos(phH), sH = Math.sin(phH);
+        var rrH = rh * (1.0 + 0.05 * (0.3 + 0.7 * th2) * Math.sin(7 * phH + 1.3 * th2)) * 1.012;
+        var nH = norm([cH, -KC, sH]);
+        P(rrH * cH, Y0 + (Y1 - Y0) * th2, rrH * sH, nH[0], nH[1], nH[2], HEART_PRINT, 0.30, false, HEART_CH, 0.03);
+      }
+    }
+
+    /* tissue paper collars sticking out of the top */
+    function collar(ya, yb, ra, rb, nrings, kCnt, pal, crink, rimAmp, phase){
+      var nr = n1(nrings);
+      var slope = (rb - ra) / (yb - ya);
+      for(var ci=0; ci<nr; ci++){
+        var tc = ci / (nr - 1);
+        var rc = ra + (rb - ra) * Math.pow(tc, 0.8);
+        var cntC = Math.max(10, Math.floor(kCnt * rc * K));
+        for(var cj=0; cj<cntC; cj++){
+          var phC = (cj + rnd.random()) / cntC * twoPi;
+          var cC = Math.cos(phC), sC = Math.sin(phC);
+          var rrC = rc * (1.0 + crink * tc * (Math.sin(9 * phC + 3 * tc + phase) + 0.5 * Math.sin(23 * phC + phase)));
+          var yC = ya + (yb - ya) * tc + rimAmp * Math.pow(tc, 3) * (Math.abs(Math.sin(6.5 * phC + phase)) - 0.5);
+          var toneC = 0.18 + 0.22 * Math.cos(9 * phC + 3 * tc + phase) + 0.10 * Math.sin(23 * phC) - 0.10 * (1 - tc);
+          var nC = norm([cC, -slope * 0.8, sC]);
+          P(rrC * cC, yC, rrC * sC, nC[0], nC[1], nC[2], pal, toneC, true, null, 0);
+        }
+      }
+    }
+    collar(0.24, 0.45, 0.34, 0.66, 18, 120, TISSUE, 0.07, 0.07, 0.4);
+    collar(0.24, 0.56, 0.32, 0.50, 14, 100, TISSUE_LAV, 0.06, 0.06, 2.0);
+
+    /* ribbon band around the cone */
+    var br = coneR(BY) + 0.012;
+    var nbBand = n1(110);
+    for(j=0;j<nbBand;j++){
+      var phB = j / nbBand * twoPi;
+      var cB = Math.cos(phB), sB = Math.sin(phB);
+      [-0.016, -0.005, 0.005, 0.016].forEach(function(dy){
+        var rrB = br + KC * dy;
+        P(rrB * cB, BY + dy, rrB * sB, cB, -0.1, sB, RIBBON,
+          0.28 + 0.12 * Math.sin(3 * phB) + (dy === 0.005 ? 0.12 : 0), true, null, 0);
+      });
+    }
+
+    /* the bow: two loops and a knot, on the front of the cone */
+    var k0y = BY, k0z = coneR(BY) + 0.03;
+    var e1 = [1, 0, 0], e2 = norm([0, 1, KC]), nB = norm([0, -KC, 1]);
+    function bowPt(xx, yy, h){
+      return [xx * e1[0] + yy * e2[0] + nB[0] * h,
+              k0y + xx * e1[1] + yy * e2[1] + nB[1] * h,
+              k0z + xx * e1[2] + yy * e2[2] + nB[2] * h];
+    }
+    var BL = 0.20, BW = 0.075;
+    var nuB = n1(24), nvB = n1(9);
+    [-1, 1].forEach(function(sideS){
+      var alpha = 0.42;
+      var dx2 = sideS * Math.cos(alpha), dy2 = Math.sin(alpha);
+      var px2 = -dy2, py2 = dx2;
+      for(var iu=0; iu<nuB; iu++){
+        var uu = 0.06 + 0.94 * iu / (nuB - 1);
+        var wv = BW * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(uu, 0.8))), 0.8) * Math.min(1, 0.35 + uu * 1.2);
+        for(var iv=0; iv<nvB; iv++){
+          var vv = iv / (nvB - 1) * 2 - 1;
+          var xx = dx2 * BL * uu + px2 * wv * vv;
+          var yy = dy2 * BL * uu + py2 * wv * vv;
+          var toneB = 0.26 - 0.34 * (1 - Math.abs(vv)) * Math.sin(Math.PI * uu) + (Math.abs(vv) > 0.8 ? 0.10 : 0);
+          var pb = bowPt(xx, yy, 0.010);
+          P(pb[0], pb[1], pb[2], nB[0], nB[1], nB[2], RIBBON, toneB, true, null, 0.01);
+        }
+      }
+    });
+    for(i=0;i<6;i++) for(j=0;j<6;j++){
+      var pk = bowPt((i / 5 * 2 - 1) * 0.030, (j / 5 * 2 - 1) * 0.026, 0.020);
+      P(pk[0], pk[1], pk[2], nB[0], nB[1], nB[2], RIBBON, 0.40 - 0.08 * j / 5, true, null, 0.02);
+    }
+
+    /* cut stem ends fanning out below the wrap, and the twine rings */
+    for(i=0;i<9;i++){
+      var aS = i / 9 * twoPi + rnd.uniform(-0.2, 0.2);
+      var caS = Math.cos(aS), saS = Math.sin(aS);
+      var spread = rnd.uniform(0.02, 0.07);
+      var ey = -0.56 - rnd.uniform(0, 0.03);
+      var nsS = n1(26);
+      for(j=0;j<nsS;j++){
+        var tS = j / (nsS - 1);
+        var rad = 0.02 + (spread - 0.02) * tS;
+        P(rad * caS, (Y0 + 0.04) + (ey - Y0 - 0.04) * tS, rad * saS, caS, 0, saS, GREENS, 0.0, true, null, 0);
+      }
+      P(spread * caS, ey, spread * saS, caS, -1, saS, CUT_END, 0.2, true, 'o', 0.01);
+    }
+    [-0.43, -0.445].forEach(function(yy){
+      for(j=0;j<24;j++){
+        var phT = j / 24 * twoPi;
+        P(0.055 * Math.cos(phT), yy, 0.055 * Math.sin(phT), Math.cos(phT), 0, Math.sin(phT), TWINE, 0.25, true, null, 0.02);
+      }
+    });
+
+    /* baby's breath, sparkles, fireflies, stars */
+    var babies = [];
+    var nBab = n1(130);
+    for(i=0;i<nBab;i++){
+      var aB = rnd.random() * twoPi;
+      var elB = rnd.uniform(0.15, 1.45);
+      var rrBab = rnd.uniform(0.62, 0.88);
+      babies.push([rrBab * Math.cos(aB) * Math.cos(elB), CEN[1] + rrBab * Math.sin(elB),
+                   rrBab * Math.sin(aB) * Math.cos(elB), rnd.uniform(0, 6.28)]);
+    }
+    var sparkles = [];
+    for(i=0;i<40;i++){
+      var aSp = rnd.random() * twoPi;
+      var rrSp = rnd.uniform(0.80, 1.05);
+      sparkles.push([rrSp * Math.cos(aSp), rnd.uniform(-0.3, 1.0), rrSp * Math.sin(aSp),
+                     rnd.uniform(0, 6.28), rnd.uniform(1.5, 4.0)]);
+    }
+    var flies = [];
+    for(i=0;i<12;i++){
+      flies.push([rnd.uniform(0.85, 1.15), rnd.uniform(-0.2, 0.9),
+                  rnd.uniform(0.4, 0.9) * rnd.choice([-1, 1]), rnd.uniform(0, 6.28)]);
+    }
+    var stars = [];
+    for(i=0;i<70;i++) stars.push([rnd.random(), rnd.random(), rnd.uniform(0, 6.28), rnd.uniform(0.6, 2.2)]);
+
+    return { pts: pts, flowers: flowers, babies: babies, sparkles: sparkles, flies: flies, stars: stars, K: K };
+  }
+
+  /* ================= dynamic_points: swaying ribbon tails + cords,
+       and the little tag swinging on its string ================= */
+  function dynamicPoints(t, K){
+    var out = [];
+    function P(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
+      out.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal, tone:tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
+    }
+    var i, j;
+    var nu = Math.max(8, Math.floor(24 * K)), nv = Math.max(3, Math.floor(5 * K));
+    [-1, 1].forEach(function(sideS){
+      for(i=0;i<nu;i++){
+        var u = i / (nu - 1);
+        var sway = 0.035 * Math.sin(t * 1.7 + sideS * 0.9 + u * 2.0) * u;
+        var xo = sideS * (0.040 + 0.065 * u) + sway;
+        var y = BY - 0.045 - 0.30 * u;
+        for(j=0;j<nv;j++){
+          var v = j / (nv - 1) * 2 - 1;
+          if(u > 1 - 0.14 * (1 - Math.abs(v))) continue;
+          var oc = onCone(xo + 0.020 * v, y, 0.016);
+          P(oc[0], y, oc[1], oc[2][0], oc[2][1], oc[2][2], RIBBON,
+            0.28 + 0.2 * Math.sin(5 * u + sideS) + 0.08 * (1 - Math.abs(v)), true, null, 0.015);
+        }
+      }
+    });
+    var nc = Math.max(14, Math.floor(28 * K));
+    for(k=0;k<4;k++){
+      var sideC = k % 2 === 0 ? -1 : 1;
+      var ph0 = k * 1.3;
+      for(i=0;i<nc;i++){
+        var uc = i / (nc - 1);
+        var swayC = 0.03 * Math.sin(t * 1.9 + k) * uc;
+        var xoC = sideC * (0.050 + 0.05 * uc + 0.012 * k) + 0.016 * Math.sin(uc * Math.PI * 7 + ph0) * (0.3 + uc) + swayC;
+        var yC = BY - 0.05 - (0.20 + 0.03 * k) * uc;
+        var ocC = onCone(xoC, yC, 0.018 + 0.018 * Math.cos(uc * Math.PI * 7 + ph0) * uc);
+        P(ocC[0], yC, ocC[1], ocC[2][0], ocC[2][1], ocC[2][2], RIBBON, 0.32 + 0.2 * Math.cos(uc * 20 + k), true, null, 0.02);
+      }
+    }
+    var th = 0.16 * Math.sin(t * 1.25);
+    var ax = Math.sin(th), ay = -Math.cos(th);
+    var px = Math.cos(th), py = Math.sin(th);
+    var p0x = 0.0, p0y = BY - 0.02, ls = 0.07;
+    var tx = p0x + ax * ls, ty = p0y + ay * ls;
+    for(var ks=0; ks<6; ks++){
+      var us = ks / 5;
+      var ocS = onCone(p0x + ax * ls * us, p0y + ay * ls * us, 0.040);
+      P(ocS[0], p0y + ay * ls * us, ocS[1], ocS[2][0], ocS[2][1], ocS[2][2], TWINE, 0.0, true, null, 0.01);
+    }
+    var hw = 0.050, hh = 0.068;
+    var gx = Math.max(5, Math.floor(6 * K)), gy = Math.max(7, Math.floor(8 * K));
+    for(i=0;i<gx;i++) for(j=0;j<gy;j++){
+      var qx = (i / (gx - 1) * 2 - 1) * hw;
+      var qy = j / (gy - 1) * 2 * hh;
+      var edge = i === 0 || i === gx - 1 || j === 0 || j === gy - 1;
+      var ocT = onCone(tx + px * qx + ax * qy, ty + py * qx + ay * qy, 0.046);
+      P(ocT[0], ty + py * qx + ay * qy, ocT[1], ocT[2][0], ocT[2][1], ocT[2][2], TAG_PAL, edge ? 0.0 : 0.26, true, null, 0.02);
+    }
+    var ocH = onCone(tx + ax * hh, ty + ay * hh, 0.046);
+    P(ocH[0], ty + ay * hh, ocH[1], ocH[2][0], ocH[2][1], ocH[2][2], HEART_PRINT, 0.5, false, HEART_CH, 0.06);
+    return out;
+  }
+  var k; /* (loop var shared with dynamicPoints above) */
+
+  /* ================= the renderer ================= */
+  var cols = 0, rows = 0, scale = 1, cellW = 8, cellH = 16, fontPx = 13, cssW = 0, cssH = 0;
+  var chars = null, colors = null, zbuf = null;
+  var scene = null;
+  var cam = {ca:1, sa:0, ct:1, st:0, cx:0, cy:0, sxs:1};
+
+  function plot(col, row, z, chCode, color){
+    if(row < 0 || row >= rows || col < 0 || col >= cols) return;
+    var idx = row * cols + col;
+    if(z > zbuf[idx]){ zbuf[idx] = z; chars[idx] = chCode; colors[idx] = color; }
+  }
+  function project(x, y, z){
+    var xr = x * cam.ca - z * cam.sa;
+    var zr = x * cam.sa + z * cam.ca;
+    var yp = y - PIVOT_Y;
+    var yt = yp * cam.ct - zr * cam.st;
+    var zt = yp * cam.st + zr * cam.ct;
+    var f = CAM_DIST / (CAM_DIST - zt);
+    return [Math.floor(cam.cx + xr * f * cam.sxs), Math.floor(cam.cy - yt * f * scale), zt];
+  }
+
+  function drawCore(){
+    var p = project(CEN[0], CEN[1], CEN[2]);
+    var ztC = p[2];
+    var f = CAM_DIST / (CAM_DIST - ztC);
+    var fx = cam.cx + (CEN[0] * cam.ca - CEN[2] * cam.sa) * f * cam.sxs;
+    var fy = cam.cy - ((CEN[1] - PIVOT_Y) * cam.ct - (CEN[0] * cam.sa + CEN[2] * cam.ca) * cam.st) * f * scale;
+    var rx = CORE_R * f * cam.sxs, ry = CORE_R * f * scale;
+    var r0 = Math.max(0, Math.floor(fy - ry) - 1), r1 = Math.min(rows, Math.floor(fy + ry) + 2);
+    var c0 = Math.max(0, Math.floor(fx - rx) - 1), c1 = Math.min(cols, Math.floor(fx + rx) + 2);
+    for(var row=r0; row<r1; row++){
+      var dy = (row + 0.5 - fy) / ry;
+      for(var col=c0; col<c1; col++){
+        var dx = (col + 0.5 - fx) / rx;
+        var q = dx*dx + dy*dy;
+        if(q >= 1.0) continue;
+        var nzv = Math.sqrt(1.0 - q);
+        var zz = ztC + CORE_R * nzv;
+        var idx = row * cols + col;
+        if(zz <= zbuf[idx]) continue;
+        var oy = -dy * CORE_R, oz = nzv * CORE_R;
+        var yw = CEN[1] + oy * cam.ct + oz * cam.st;
+        if(yw < 0.27) continue;
+        var ox = dx * CORE_R;
+        var zr2 = -oy * cam.st + oz * cam.ct;
+        var xo = ox * cam.ca + zr2 * cam.sa;
+        var zo = -ox * cam.sa + zr2 * cam.ca;
+        var h = ((Math.floor((xo + 4) * 20) * 73856093) ^ (Math.floor((yw + 4) * 20) * 19349663) ^ (Math.floor((zo + 4) * 20) * 83492791)) & 7;
+        var dot = dx * LX - dy * LY + nzv * LZ;
+        var b = clamp(0.30 + 0.35 * Math.max(0, dot) + (h - 3.5) * 0.035, 0, 0.999);
+        zbuf[idx] = zz;
+        chars[idx] = CORE_SHADE.charCodeAt(Math.floor(b * CORE_SHADE.length));
+        colors[idx] = palAt(b, CORE_GREEN);
+      }
+    }
+  }
+
+  function drawPoints(list){
+    var n = list.length;
+    for(var i=0;i<n;i++){
+      var pt = list[i];
+      var xr = pt.x * cam.ca - pt.z * cam.sa;
+      var zr = pt.x * cam.sa + pt.z * cam.ca;
+      var yp = pt.y - PIVOT_Y;
+      var yt = yp * cam.ct - zr * cam.st;
+      var zt = yp * cam.st + zr * cam.ct;
+      var f = CAM_DIST / (CAM_DIST - zt);
+      var col = Math.floor(cam.cx + xr * f * cam.sxs);
+      var row = Math.floor(cam.cy - yt * f * scale);
+      if(row < 0 || row >= rows || col < 0 || col >= cols) continue;
+      var zz = zt + pt.zb;
+      var idx = row * cols + col;
+      if(zz <= zbuf[idx]) continue;
+      var nxr = pt.nx * cam.ca - pt.nz * cam.sa;
+      var nzr = pt.nx * cam.sa + pt.nz * cam.ca;
+      var nyt = pt.ny * cam.ct - nzr * cam.st;
+      var nzt = pt.ny * cam.st + nzr * cam.ct;
+      var dot = nxr * LX + nyt * LY + nzt * LZ;
+      if(pt.two && dot < 0) dot = -dot * 0.55;
+      var b = clamp(AMBIENT + 0.70 * (dot > 0 ? dot : 0) + pt.tone, 0, 0.999);
+      zbuf[idx] = zz;
+      chars[idx] = pt.ov ? pt.ov.charCodeAt(0) : SHADE.charCodeAt(Math.floor(b * SHADE.length));
+      colors[idx] = palAt(b, pt.pal);
+    }
+  }
+
+  function rasterFlower(fl, g, t){
+    var pos = fl.pos;
+    var xr = pos[0] * cam.ca - pos[2] * cam.sa;
+    var zr = pos[0] * cam.sa + pos[2] * cam.ca;
+    var yp = pos[1] - PIVOT_Y;
+    var yt = yp * cam.ct - zr * cam.st;
+    var zt = yp * cam.st + zr * cam.ct;
+    var f = CAM_DIST / (CAM_DIST - zt);
+    var fx = cam.cx + xr * f * cam.sxs;
+    var fy = cam.cy - yt * f * scale;
+    var R = fl.R * g * (1.0 + 0.03 * Math.sin(t * 1.6 + fl.seed));
+    var dim = -0.4 * (1.0 - clamp((zt + 0.6) / 1.2, 0, 1));
+    var pal = fl.pal, npal = pal.length;
+    var Rx = R * f * cam.sxs, Ry = R * f * scale;
+    var PS = PETAL_SHADE, NP = PS.length;
+    var row, col, idx;
+
+    if(fl.kind === TULIP){
+      var rxT = Rx * 0.8, ryT = Ry * 1.35;
+      if(ryT < 0.5) return;
+      var r0 = Math.max(0, Math.floor(fy - ryT) - 1), r1 = Math.min(rows, Math.floor(fy + ryT) + 2);
+      var c0 = Math.max(0, Math.floor(fx - rxT) - 1), c1 = Math.min(cols, Math.floor(fx + rxT) + 2);
+      for(row=r0; row<r1; row++){
+        var dy = (row + 0.5 - fy) / ryT;
+        var v = (1 - dy) / 2;
+        if(v < 0 || v > 1) continue;
+        var hw = 0.62 * Math.sin(Math.PI * 0.5 * Math.min(1, v * 1.5 + 0.05));
+        if(hw <= 0) continue;
+        for(col=c0; col<c1; col++){
+          var dx = (col + 0.5 - fx) / rxT;
+          if(Math.abs(dx) > hw) continue;
+          var xn = dx / hw;
+          if(v > 0.72 + 0.28 * Math.pow(Math.cos(1.5 * Math.PI * xn), 2)) continue;
+          idx = row * cols + col;
+          if(zt + 0.03 <= zbuf[idx]) continue;
+          var seam = (Math.abs(Math.abs(xn) - 0.33) < 0.12 && v > 0.3) ? -0.25 : 0.0;
+          var rim = (Math.abs(xn) > 0.84 || v < 0.06) ? -0.25 : 0.0;
+          var bT = clamp(0.52 - 0.3 * xn + 0.1 * v + seam + rim + dim, 0, 0.999);
+          zbuf[idx] = zt + 0.03;
+          chars[idx] = PS.charCodeAt(Math.floor(bT * NP));
+          colors[idx] = palAt(bT, pal);
+        }
+      }
+      return;
+    }
+
+    var ur = rot(fl.u, cam.ca, cam.sa, cam.ct, cam.st);
+    var vr = rot(fl.v, cam.ca, cam.sa, cam.ct, cam.st);
+    var ar = rot(fl.axis, cam.ca, cam.sa, cam.ct, cam.st);
+    var m11 = ur[0] * Rx, m12 = vr[0] * Rx, m21 = -ur[1] * Ry, m22 = -vr[1] * Ry;
+    var big = Math.max(Math.abs(m11), Math.abs(m12), Math.abs(m21), Math.abs(m22));
+    if(big < 0.55){
+      var cc = Math.floor(fx), cr0 = Math.floor(fy);
+      if(cr0 >= 0 && cr0 < rows && cc >= 0 && cc < cols){
+        idx = cr0 * cols + cc;
+        if(zt > zbuf[idx] && big > 0.05){
+          zbuf[idx] = zt;
+          chars[idx] = 111; /* 'o' */
+          colors[idx] = GREENS[GREENS.length - 1];
+        }
+      }
+      return;
+    }
+    var det = m11 * m22 - m12 * m21;
+    var thr = 0.55 * big;
+    if(Math.abs(det) < thr) det = det >= 0 ? thr : -thr;
+    var inv = 1.0 / det;
+    var ex = Math.hypot(m11, m12), ey = Math.hypot(m21, m22);
+    var back = ar[2] < -0.08;
+    var bl = 0.20 * (ar[0] * LX + ar[1] * LY + ar[2] * LZ);
+    var kz = R * fl.cup * ar[2];
+    var off = (fl.seed + t * 0.3 + (1.0 - Math.min(g, 1.0)) * 2.5) * INV_2PI;
+    var cr = fl.cr, base = fl.base, slope = fl.slope;
+    var reach = fl.reach, ftone = fl.tone, cpal = fl.cpal;
+    var ncp = cpal ? cpal.length : 1;
+    var rr0 = Math.max(0, Math.floor(fy - ey) - 1), rr1 = Math.min(rows, Math.floor(fy + ey) + 2);
+    var cc0 = Math.max(0, Math.floor(fx - ex) - 1), cc1 = Math.min(cols, Math.floor(fx + ex) + 2);
+    for(row=rr0; row<rr1; row++){
+      var sy = row + 0.5 - fy;
+      var shy = -0.26 * sy / ey;
+      for(col=cc0; col<cc1; col++){
+        var sx = col + 0.5 - fx;
+        var a = (m22 * sx - m12 * sy) * inv;
+        var b2 = (m11 * sy - m21 * sx) * inv;
+        var s2 = a * a + b2 * b2;
+        if(s2 > 1.0) continue;
+        var zc = zt + R * (a * ur[2] + b2 * vr[2]) + kz * (1.0 - s2);
+        idx = row * cols + col;
+        if(zc <= zbuf[idx]) continue;
+        var s = Math.sqrt(s2);
+        var u01 = Math.atan2(b2, a) * INV_2PI + off;
+        var ti = Math.floor(fmod1(u01) * NTAB);
+        if(ti >= NTAB) ti = NTAB - 1;
+        var rch = reach[ti];
+        if(s > rch) continue;
+        var sh = shy - 0.20 * sx / ex;
+        var b, ch, color;
+        if(back){
+          if(s < 0.5){
+            b = clamp(0.30 + sh + dim * 0.5, 0, 0.999);
+            ch = 37; /* '%' */
+            color = palAt(b, GREENS);
+          } else {
+            b = clamp(0.30 + sh + dim - (s > rch - 0.10 ? 0.2 : 0.0), 0, 0.999);
+            ch = PS.charCodeAt(Math.floor(b * NP));
+            color = palAt(b, pal);
+          }
+        } else if(fl.kind === ROSE){
+          var sw = fmod1(s * 2.4 - u01);
+          b = base + sh + bl + dim;
+          if(sw < 0.22) b -= 0.30;
+          else if(sw > 0.82) b += 0.16;
+          if(s < 0.14) b -= 0.22;
+          else if(s > rch - 0.10) b -= 0.28;
+          b = clamp(b, 0, 0.999);
+          ch = PS.charCodeAt(Math.floor(b * NP));
+          color = palAt(b, pal);
+        } else if(s < cr){
+          if(fl.kind === SUN){
+            var chk = (Math.floor(s * 9.0) + Math.floor(fmod1(u01) * 23.0)) & 1;
+            b = clamp(0.30 + 0.38 * chk + 0.5 * sh + 0.5 * bl + 0.5 * dim, 0, 0.999);
+            ch = chk ? 64 : 111; /* '@' / 'o' */
+          } else {
+            b = clamp(0.55 + 1.5 * sh + dim, 0, 0.999);
+            ch = s < cr * 0.55 ? 64 : 111;
+          }
+          color = cpal[Math.floor(b * ncp)];
+        } else {
+          b = base + sh + ftone[ti] + bl + dim + slope * (s - 0.5);
+          if(s > rch - 0.10) b -= 0.25;
+          b = clamp(b, 0, 0.999);
+          ch = PS.charCodeAt(Math.floor(b * NP));
+          color = palAt(b, pal);
+        }
+        zbuf[idx] = zc;
+        chars[idx] = ch;
+        colors[idx] = color;
+      }
+    }
+  }
+
+  /* falling hearts and drifting petals (screen space, like the program) */
+  var hearts = [], petals = [];
+  function updateParticles(dt){
+    while(hearts.length < NUM_HEARTS)
+      hearts.push([Math.random(), Math.random() * 1.25, 0.03 + Math.random() * 0.05, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
+    while(petals.length < NUM_PETALS)
+      petals.push([Math.random(), Math.random() * 1.25, 0.05 + Math.random() * 0.06, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
+    var gi, grp;
+    for(gi=0; gi<2; gi++){
+      grp = gi === 0 ? hearts : petals;
+      for(var hi=0; hi<grp.length; hi++){
+        var h = grp[hi];
+        h[1] -= h[2] * dt;
+        if(h[1] < 0){
+          h[0] = Math.random(); h[1] = 1.0;
+          h[4] = (gi === 0 ? HEART_COLORS : PETAL_COLORS)[Math.floor(Math.random() * 6)];
+        }
+      }
+    }
+  }
+
+  function renderFrame(t, ang){
+    chars.fill(32); colors.fill(0); zbuf.fill(-1e9);
+    var tilt = TILT + 0.035 * Math.sin(t * 0.5);
+    cam.ca = Math.cos(ang); cam.sa = Math.sin(ang);
+    cam.ct = Math.cos(tilt); cam.st = Math.sin(tilt);
+    cam.sxs = scale * 2.0;
+    cam.cx = cols / 2;
+    cam.cy = 2 + (TOP_Y - PIVOT_Y) * scale;
+    var i, p;
+
+    for(i=0;i<scene.stars.length;i++){
+      var st4 = scene.stars[i];
+      var tw = Math.sin(t * st4[3] + st4[2]);
+      if(tw > 0.93) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 43, 252);
+      else if(tw > 0.5) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 247);
+      else if(tw > 0.0) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 240);
+    }
+    for(i=0;i<hearts.length;i++){
+      var hh2 = hearts[i];
+      var hcol = Math.floor((hh2[0] + 0.015 * Math.sin(t * 1.2 + hh2[3])) * cols) % cols;
+      if(hcol < 0) hcol += cols;
+      plot(hcol, Math.floor(hh2[1] * rows), -50, 9829, hh2[4]);
+    }
+    for(i=0;i<petals.length;i++){
+      var pp = petals[i];
+      var pcol = Math.floor((pp[0] + 0.04 * Math.sin(t * 0.9 + pp[3])) * cols) % cols;
+      if(pcol < 0) pcol += cols;
+      plot(pcol, Math.floor(pp[1] * rows), -50, PETAL_CHARS[Math.floor(t * 2.2 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
+    }
+
+    drawCore();
+    for(i=0;i<scene.flowers.length;i++){
+      var fl = scene.flowers[i];
+      var g = easeOutBack((t - fl.delay) / 1.1);
+      if(g > 0.02) rasterFlower(fl, g, t);
+    }
+    drawPoints(scene.pts);
+    drawPoints(dynamicPoints(t, scene.K));
+
+    var show = clamp((t - 2.5) / 2.0, 0, 1);
+    if(show > 0){
+      for(i=0;i<scene.babies.length;i++){
+        if(i / scene.babies.length > show) break;
+        var bb = scene.babies[i];
+        p = project(bb[0], bb[1], bb[2]);
+        var star = Math.sin(t * 2 + bb[3]) > 0.6;
+        plot(p[0], p[1], p[2] + 0.02, star ? 42 : 183, star ? 231 : 255);
+      }
+      for(i=0;i<scene.sparkles.length;i++){
+        var sk = scene.sparkles[i];
+        p = project(sk[0], sk[1], sk[2]);
+        var twk = Math.sin(t * sk[4] + sk[3]);
+        if(twk > 0.85) plot(p[0], p[1], p[2], 42, 231);
+        else if(twk > 0.4) plot(p[0], p[1], p[2], 43, 225);
+        else if(twk > 0.0) plot(p[0], p[1], p[2], 183, 218);
+      }
+      var flyChars = [[42, 229], [43, 223], [183, 218], [183, 175]];
+      for(i=0;i<scene.flies.length;i++){
+        var fy2 = scene.flies[i];
+        for(var fk=0; fk<4; fk++){
+          var fa = fy2[3] + t * fy2[2] - fk * 0.10 * (fy2[2] > 0 ? 1 : -1);
+          var fyy = fy2[1] + 0.08 * Math.sin(t * 0.9 + fy2[3]);
+          p = project(fy2[0] * Math.cos(fa), fyy, fy2[0] * Math.sin(fa));
+          plot(p[0], p[1], p[2] + 0.1, flyChars[fk][0], flyChars[fk][1]);
+        }
+      }
+    }
+    paint();
+  }
+
+  function paint(){
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.font = '700 ' + fontPx.toFixed(1) + 'px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textBaseline = 'top';
+    var yOff = (cellH - fontPx) / 2;
+    for(var r=0;r<rows;r++){
+      var baseI = r * cols;
+      var c = 0;
+      while(c < cols){
+        var idx = baseI + c;
+        if(chars[idx] === 32){ c++; continue; }
+        var colr = colors[idx];
+        var start = c;
+        var s = '';
+        while(c < cols && chars[baseI + c] !== 32 && colors[baseI + c] === colr){
+          s += String.fromCharCode(chars[baseI + c]);
+          c++;
+        }
+        ctx.fillStyle = RGB[colr] || '#ffffff';
+        ctx.fillText(s, start * cellW, r * cellH + yOff);
+      }
+    }
+  }
+
+  /* ================= messages: type, hold, erase, next =================
+     Her quote first, then the sunshine quote, then her quote again —
+     and there it stays. No joke lines. */
+  var MESSAGES = [
+    'If I had a single flower for every time I think about you, I could walk forever in my garden.',
+    'A flower cannot blossom without sunshine, and a man cannot live without love.'
+  ];
+  var msgIdx = 0, msgT0 = 0.9, lastMsg = false, msgDone = false;
+  function msgPhase(n, tt){
+    var typeD = n / TYPE_CPS;
+    var hold = 2.6 + 0.03 * n;
+    var eraseD = 0.9;
+    if(tt < 0) return [0, 0, false];
+    if(tt < typeD) return [0, Math.floor(tt * TYPE_CPS), false];
+    if(tt < typeD + hold) return [0, n, false];
+    if(tt < typeD + hold + eraseD) return [Math.floor((tt - typeD - hold) / eraseD * n), n, false];
+    return [n, n, tt > typeD + hold + eraseD + 0.5];
+  }
+  var lastShown = null;
+  function setQuote(s){
+    if(s !== lastShown){ lastShown = s; if(typedEl) typedEl.textContent = s; }
+  }
+  function updateMessage(t){
+    if(msgDone || !typedEl) return;
+    var text = MESSAGES[msgIdx], n = text.length;
+    var tt = t - msgT0;
+    if(lastMsg && tt >= n / TYPE_CPS){ setQuote(text); msgDone = true; return; }
+    var ph = msgPhase(n, tt);
+    if(ph[2]){
+      if(msgIdx === 0){ msgIdx = 1; msgT0 = t; }
+      else { msgIdx = 0; msgT0 = t; lastMsg = true; }
+      setQuote('');
+      return;
+    }
+    var typing = ph[0] === 0 && ph[1] < n && Math.floor(t * 3) % 2 === 0;
+    setQuote(text.substring(ph[0], ph[1]) + (typing ? '_' : ''));
+  }
+
+  /* ================= sizing ================= */
+  function fit(){
+    var w = canvas.clientWidth || (stage.clientWidth - 12);
+    if(!w || w < 40) return;
+    var newCols = clamp(Math.round(w / 8.8), 48, 96);
+    cellW = w / newCols;
+    cellH = cellW * 1.98;
+    var newScale = Math.max(1, (newCols - 2) / 3.5);
+    var newRows = Math.ceil(1.92 * newScale) + 3;
+    cols = newCols; rows = newRows; scale = newScale;
+    fontPx = cellW * 1.62;
+    cssW = w; cssH = Math.round(rows * cellH);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.height = cssH + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    chars = new Uint16Array(cols * rows);
+    colors = new Uint16Array(cols * rows);
+    zbuf = new Float32Array(cols * rows);
+    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * 4) / 4;
+    if(!scene || scene.K !== K) scene = buildScene(K);
+  }
+  fit();
+  var resizeQueued = false;
+  window.addEventListener('resize', function(){
+    if(resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(function(){ resizeQueued = false; fit(); });
+  }, {passive:true});
+
+  /* ================= run: bloom on open, then spin ================= */
+  var startAt = null, lastNow = 0, ang = 0, spinOn = true, started = false;
+  var lastHint = null;
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(document.hidden){ lastNow = now; return; }
+    var dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
+    lastNow = now;
+    var t = (now - startAt) / 1000;
+    if(spinOn) ang += SPIN_SPEED * dt;
+    updateParticles(dt);
+    renderFrame(t, ang);
+    updateMessage(t);
+    if(hintEl){
+      var hintA = clamp((11.0 - t) / 2.0, 0, 1);
+      if(!spinOn) hintA = Math.max(hintA, 0.9);
+      var hintTxt = spinOn ? 'tap the bouquet to pause the spin' : 'spin paused — tap the bouquet to spin again';
+      if(hintTxt !== lastHint){ lastHint = hintTxt; hintEl.textContent = hintTxt; }
+      hintEl.style.opacity = hintA.toFixed(2);
+    }
+  }
+  window.__startScene = function(){
+    if(started) return;
+    started = true;
+    fit();
+    if(reduceMotion){
+      /* one still frame, fully bloomed, her quote in full */
+      for(var i=0;i<40;i++) updateParticles(0.05);
+      renderFrame(6.0, 0.8);
+      setQuote(MESSAGES[0]);
+      if(hintEl) hintEl.style.opacity = '0';
+      return;
+    }
+    if(typedEl) typedEl.textContent = '';
+    lastShown = '';
+    startAt = performance.now();
+    lastNow = startAt;
+    requestAnimationFrame(frame);
+  };
+  canvas.addEventListener('pointerdown', function(){ spinOn = !spinOn; });
+  canvas.addEventListener('keydown', function(e){
+    if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); spinOn = !spinOn; }
+  });
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(function(){ if(started && reduceMotion) renderFrame(6.0, 0.8); });
+  }
 })();
 /* --- Stars at three depths, drawn with delta timing so they drift at
        the same real-world speed at 60 Hz and 120 Hz. Work per frame is
@@ -158,80 +1093,6 @@
     ctx.globalAlpha = 1;
   }
   requestAnimationFrame(draw);
-})();
-/* --- Camera only: like the video, the bouquet itself never moves —
-       no rotation, no sway, no breathing. It sits at one fixed slight
-       tilt, fully formed, and only the camera drifts: a slow, gentle,
-       continuous pan across the scene, as if filming a monitor. The
-       drift is a pure translation of the whole scene at a constant
-       tilt, written as transform strings only and smoothed with delta
-       timing, so it stays frame-rate independent and smooth up to
-       120 fps. Pointer / phone-tilt only nudge the camera's parallax,
-       never the bouquet. --- */
-(function(){
-  var viewport = document.getElementById('sceneViewport');
-  var tiltEl = document.getElementById('sceneTilt');
-  if(!viewport || !tiltEl) return;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* The fixed tilted perspective: set once, never animated. */
-  var TILT = 'rotateY(-5deg) rotateX(2deg)';
-
-  /* The camera drift must NOT run behind the entry screen: until the
-     tap calls __startScene, the camera holds still. */
-  var sceneStart = null;
-  window.__startScene = function(){
-    sceneStart = performance.now();
-  };
-
-  var targetX = 0, targetY = 0, curX = 0, curY = 0;
-  window.addEventListener('pointermove', function(e){
-    targetX = (e.clientX / Math.max(window.innerWidth,1) - .5) * 2;
-    targetY = (e.clientY / Math.max(window.innerHeight,1) - .5) * 2;
-  }, {passive:true});
-  window.addEventListener('deviceorientation', function(e){
-    if(e.gamma === null || e.gamma === undefined) return;
-    targetX = Math.max(-1, Math.min(1, e.gamma / 22));
-    targetY = Math.max(-1, Math.min(1, (e.beta - 45) / 26));
-  }, {passive:true});
-
-  var sparkles = viewport.querySelectorAll('.scene-sparkle');
-  var depths = [];
-  for(var k=0;k<sparkles.length;k++) depths.push(parseFloat(sparkles[k].getAttribute('data-depth') || '0.5'));
-
-  if(reduce){
-    tiltEl.style.transform = TILT;
-    window.__sceneParallax = {x:0, y:0};
-    return;
-  }
-  tiltEl.style.transform = TILT;
-  var last = 0;
-  function frame(now){
-    requestAnimationFrame(frame);
-    var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
-    last = now;
-    if(document.hidden) return;
-    var t = now / 1000;
-    /* frame-rate independent smoothing: same ease at 60 Hz and 120 Hz */
-    var ease = 1 - Math.exp(-dt * 3.2);
-    curX += (targetX - curX) * ease;
-    curY += (targetY - curY) * ease;
-    window.__sceneParallax = {x:curX, y:curY};
-    if(sceneStart === null) return;
-    /* the slow camera pan: the whole scene slides gently back and
-       forth and up and down at the fixed tilt — the bouquet inside it
-       does not rotate, sway, or change in any way */
-    var driftX = Math.sin(t * 0.11) * 16 + curX * 9;
-    var driftY = Math.cos(t * 0.085) * 10 + curY * 6;
-    tiltEl.style.transform = 'translate3d(' + driftX.toFixed(2) + 'px,' + driftY.toFixed(2) + 'px,0) ' + TILT;
-    for(var i=0;i<sparkles.length;i++){
-      var d = depths[i];
-      var sx = -curX * 20 * d + Math.sin(t * 0.3 + i * 1.7) * 4 * d;
-      var sy = -curY * 12 * d + Math.cos(t * 0.4 + i * 1.3) * 3 * d;
-      sparkles[i].style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';
-    }
-  }
-  requestAnimationFrame(frame);
 })();
 /* --- Built-in soft music: starts on the tap that opens the page --- */
 (function(){
