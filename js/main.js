@@ -1156,6 +1156,201 @@
     document.fonts.ready.then(function(){ if(reduceMotion && scene){ try{ renderFrame(6.0, 0.8); }catch(e){} } });
   }
 })();
+/* --- Control bar: detail / snow / replay / fullscreen ---
+       This block sits FIRST among the page's helper scripts, right
+       after the bouquet engine, on purpose: when this page is split
+       into index.html + css/style.css + js/main.js for GitHub, every
+       script is concatenated into ONE file, and a load-time error in
+       any later block (music, Spotify, modals) would abort the rest
+       of that file and leave these buttons dead — while in the
+       single-file build the same error is contained in its own
+       <script> tag. Wired up here, the buttons keep working either
+       way. Every handler updates its label FIRST, before touching
+       the engine, and every engine hook runs inside try/catch, so a
+       hook can never eat a label update. A delegated click listener
+       backs up the direct ones (a tap handled directly is marked,
+       so it is never handled twice).
+       detail cycles HD -> 4K -> 8K through the renderer's
+       __setDetail and never touches the typewriter, so the message
+       keeps typing across detail changes; snow is a white-flake
+       overlay on its own fixed canvas, off by default; replay
+       restarts the bloom and the typing through __replayScene;
+       fullscreen uses the real Fullscreen API and its label follows
+       fullscreenchange — and where that API is missing or refuses
+       (iPhone Safari, a frame without fullscreen permission), it
+       falls back to filling the viewport with the stage itself, so
+       the button still fills the screen and the label still tracks
+       the state. --- */
+(function(){
+  var detailBtn = document.getElementById('detailBtn');
+  var snowBtn = document.getElementById('snowBtn');
+  var replayBtn = document.getElementById('replayBtn');
+  var fsBtn = document.getElementById('fsBtn');
+  var snowCanvas = document.getElementById('snowCanvas');
+
+  /* ---------- detail ---------- */
+  var DETAIL_NAMES = ['HD', '4K', '8K'];
+  var detailIdx = 0;
+  function cycleDetail(){
+    detailIdx = (detailIdx + 1) % DETAIL_NAMES.length;
+    if(detailBtn) detailBtn.textContent = 'detail: ' + DETAIL_NAMES[detailIdx];
+    try{ if(window.__setDetail) window.__setDetail(detailIdx); }catch(e){}
+  }
+
+  /* ---------- replay ---------- */
+  function doReplay(){
+    try{ if(window.__replayScene) window.__replayScene(); }catch(e){}
+  }
+
+  /* ---------- fullscreen (real API, in-page fallback) ---------- */
+  var fsFallback = false;
+  function fsElement(){
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+  function syncFs(){
+    if(!fsBtn) return;
+    var on = !!fsElement() || fsFallback;
+    fsBtn.textContent = on ? 'fullscreen: on' : 'fullscreen: off';
+    fsBtn.classList.toggle('is-on', on);
+    fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  function setFsFallback(on){
+    fsFallback = on;
+    document.documentElement.classList.toggle('fs-fallback', on);
+    try{ window.dispatchEvent(new Event('resize')); }catch(e){}
+    syncFs();
+  }
+  function toggleFs(){
+    if(fsFallback){ setFsFallback(false); return; }
+    if(fsElement()){
+      try{
+        var xp = document.exitFullscreen ? document.exitFullscreen() : null;
+        if(xp && xp.catch) xp.catch(function(){});
+      }catch(e){}
+      setTimeout(syncFs, 60);
+      return;
+    }
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if(!req){ setFsFallback(true); return; }
+    try{
+      var rp = req.call(el);
+      if(rp && rp.catch) rp.catch(function(){ setFsFallback(true); });
+    }catch(e){ setFsFallback(true); }
+    setTimeout(syncFs, 60);
+  }
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && fsFallback) setFsFallback(false);
+  });
+  syncFs();
+
+  /* ---------- snow: soft white flakes falling over the whole page,
+       drawn on a fixed canvas from wall-clock time (rAF plus a
+       timer fallback, like the rest of the page, so it keeps
+       falling even when frames are throttled). Off by default;
+       nothing is drawn while off. ---------- */
+  var snowOn = false;
+  var sctx = null, SW = 0, SH = 0, flakes = [], snowLast = 0;
+  if(snowCanvas){
+    sctx = snowCanvas.getContext('2d');
+    var snowResizeQueued = false;
+    window.addEventListener('resize', function(){
+      if(snowResizeQueued) return; snowResizeQueued = true;
+      requestAnimationFrame(function(){ snowResizeQueued = false; snowSize(); });
+    }, {passive:true});
+    setInterval(function(){ if(snowOn) drawSnow(performance.now()); }, 50);
+    snowSize();
+  }
+  function snowSize(){
+    if(!snowCanvas || !sctx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    SW = window.innerWidth; SH = window.innerHeight;
+    snowCanvas.width = Math.round(SW * dpr);
+    snowCanvas.height = Math.round(SH * dpr);
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = SW < 768 ? 70 : 120;
+    flakes = [];
+    for(var i=0;i<n;i++){
+      flakes.push({
+        x: Math.random(), y: Math.random(),
+        r: 1 + Math.random() * 2.3,
+        sp: 0.018 + Math.random() * 0.035,
+        ph: Math.random() * 6.28,
+        sw: 0.008 + Math.random() * 0.02,
+        a: 0.35 + Math.random() * 0.55
+      });
+    }
+  }
+  function drawSnow(now){
+    if(!sctx) return;
+    if(now - snowLast < 16) return;
+    snowLast = now;
+    var t = now / 1000;
+    sctx.clearRect(0, 0, SW, SH);
+    sctx.fillStyle = '#ffffff';
+    for(var i=0;i<flakes.length;i++){
+      var f = flakes[i];
+      var y = ((f.y + t * f.sp) % 1) * (SH + 12) - 6;
+      var x = ((f.x + Math.sin(t * 0.9 + f.ph) * f.sw) % 1) * SW;
+      if(x < -6) x += SW + 6;
+      sctx.globalAlpha = f.a * (0.75 + 0.25 * Math.sin(t * 2 + f.ph));
+      sctx.beginPath();
+      sctx.arc(x, y, f.r, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    sctx.globalAlpha = 1;
+  }
+  function snowFrame(now){
+    if(!snowOn) return;
+    requestAnimationFrame(snowFrame);
+    drawSnow(now);
+  }
+  function toggleSnow(){
+    snowOn = !snowOn;
+    if(snowBtn){
+      snowBtn.textContent = snowOn ? 'snow: on' : 'snow: off';
+      snowBtn.classList.toggle('is-on', snowOn);
+      snowBtn.setAttribute('aria-pressed', snowOn ? 'true' : 'false');
+    }
+    if(snowCanvas) snowCanvas.classList.toggle('on', snowOn);
+    if(snowOn){
+      snowSize();
+      snowLast = 0;
+      drawSnow(performance.now());
+      requestAnimationFrame(snowFrame);
+    } else if(sctx){
+      sctx.clearRect(0, 0, SW, SH);
+    }
+  }
+
+  /* ---------- wiring: direct listeners, plus a delegated backup.
+       A directly handled tap is marked on the event so the backup
+       never double-fires a toggle. ---------- */
+  function wire(btn, fn){
+    if(!btn) return;
+    btn.addEventListener('click', function(e){
+      if(e) e.__ctlHandled = true;
+      fn();
+    });
+  }
+  wire(detailBtn, cycleDetail);
+  wire(snowBtn, toggleSnow);
+  wire(replayBtn, doReplay);
+  wire(fsBtn, toggleFs);
+  document.addEventListener('click', function(e){
+    if(e.__ctlHandled) return;
+    var t = e.target;
+    while(t && t !== document){
+      if(t.id === 'detailBtn'){ cycleDetail(); return; }
+      if(t.id === 'snowBtn'){ toggleSnow(); return; }
+      if(t.id === 'replayBtn'){ doReplay(); return; }
+      if(t.id === 'fsBtn'){ toggleFs(); return; }
+      t = t.parentNode;
+    }
+  });
+})();
 /* --- Entry love emojis: the rise is the CSS emojiRise keyframe
        animation (see the stylesheet), compositor-driven so it cannot
        be stalled by timer or animation-frame throttling, and it does
@@ -1465,140 +1660,4 @@
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal('lightbox'); }
   });
   document.getElementById('letterBtn').addEventListener('click', function(){ openModal('letterModal'); });
-})();
-/* --- Control bar: detail / snow / replay / fullscreen ---
-       detail cycles HD -> 4K -> 8K (denser character grid via the
-       bouquet renderer's __setDetail); snow is a white-flake overlay
-       on its own fixed canvas, off by default; replay restarts the
-       bloom and the typing through __replayScene; fullscreen toggles
-       the page and its label follows the real fullscreen state. --- */
-(function(){
-  var detailBtn = document.getElementById('detailBtn');
-  var snowBtn = document.getElementById('snowBtn');
-  var replayBtn = document.getElementById('replayBtn');
-  var fsBtn = document.getElementById('fsBtn');
-
-  /* detail */
-  var DETAIL_NAMES = ['HD', '4K', '8K'];
-  var detailIdx = 0;
-  if(detailBtn){
-    detailBtn.addEventListener('click', function(){
-      detailIdx = (detailIdx + 1) % DETAIL_NAMES.length;
-      detailBtn.textContent = 'detail: ' + DETAIL_NAMES[detailIdx];
-      if(window.__setDetail) window.__setDetail(detailIdx);
-    });
-  }
-
-  /* replay */
-  if(replayBtn){
-    replayBtn.addEventListener('click', function(){
-      if(window.__replayScene) window.__replayScene();
-    });
-  }
-
-  /* fullscreen: label and gold state track fullscreenchange, so
-     leaving with Esc or the system gesture updates the button too */
-  function fsElement(){
-    return document.fullscreenElement || document.webkitFullscreenElement || null;
-  }
-  function syncFs(){
-    if(!fsBtn) return;
-    var on = !!fsElement();
-    fsBtn.textContent = on ? 'fullscreen: on' : 'fullscreen: off';
-    fsBtn.classList.toggle('is-on', on);
-    fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  if(fsBtn){
-    fsBtn.addEventListener('click', function(){
-      try{
-        if(fsElement()){
-          var xp = document.exitFullscreen ? document.exitFullscreen() : null;
-          if(xp && xp.catch) xp.catch(function(){});
-        } else {
-          var el = document.documentElement;
-          var rp = el.requestFullscreen ? el.requestFullscreen()
-                 : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
-          if(rp && rp.catch) rp.catch(function(){});
-        }
-      }catch(e){}
-      setTimeout(syncFs, 60);
-    });
-    document.addEventListener('fullscreenchange', syncFs);
-    document.addEventListener('webkitfullscreenchange', syncFs);
-    syncFs();
-  }
-
-  /* snow: soft white flakes falling over the whole page, drawn on a
-     fixed canvas from wall-clock time (rAF plus a timer fallback,
-     like the rest of the page, so it keeps falling even when frames
-     are throttled). Off by default; nothing is drawn while off. */
-  var snowCanvas = document.getElementById('snowCanvas');
-  var snowOn = false;
-  if(snowCanvas && snowBtn){
-    var sctx = snowCanvas.getContext('2d');
-    var SW = 0, SH = 0, flakes = [];
-    function snowSize(){
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      SW = window.innerWidth; SH = window.innerHeight;
-      snowCanvas.width = Math.round(SW * dpr);
-      snowCanvas.height = Math.round(SH * dpr);
-      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var n = SW < 768 ? 70 : 120;
-      flakes = [];
-      for(var i=0;i<n;i++){
-        flakes.push({
-          x: Math.random(), y: Math.random(),
-          r: 1 + Math.random() * 2.3,
-          sp: 0.018 + Math.random() * 0.035,
-          ph: Math.random() * 6.28,
-          sw: 0.008 + Math.random() * 0.02,
-          a: 0.35 + Math.random() * 0.55
-        });
-      }
-    }
-    snowSize();
-    var snowResizeQueued = false;
-    window.addEventListener('resize', function(){
-      if(snowResizeQueued) return; snowResizeQueued = true;
-      requestAnimationFrame(function(){ snowResizeQueued = false; snowSize(); });
-    }, {passive:true});
-    var snowLast = 0;
-    function drawSnow(now){
-      if(now - snowLast < 16) return;
-      snowLast = now;
-      var t = now / 1000;
-      sctx.clearRect(0, 0, SW, SH);
-      sctx.fillStyle = '#ffffff';
-      for(var i=0;i<flakes.length;i++){
-        var f = flakes[i];
-        var y = ((f.y + t * f.sp) % 1) * (SH + 12) - 6;
-        var x = ((f.x + Math.sin(t * 0.9 + f.ph) * f.sw) % 1) * SW;
-        if(x < -6) x += SW + 6;
-        sctx.globalAlpha = f.a * (0.75 + 0.25 * Math.sin(t * 2 + f.ph));
-        sctx.beginPath();
-        sctx.arc(x, y, f.r, 0, Math.PI * 2);
-        sctx.fill();
-      }
-      sctx.globalAlpha = 1;
-    }
-    function snowFrame(now){
-      if(!snowOn) return;
-      requestAnimationFrame(snowFrame);
-      drawSnow(now);
-    }
-    setInterval(function(){ if(snowOn) drawSnow(performance.now()); }, 50);
-    snowBtn.addEventListener('click', function(){
-      snowOn = !snowOn;
-      snowBtn.textContent = snowOn ? 'snow: on' : 'snow: off';
-      snowBtn.classList.toggle('is-on', snowOn);
-      snowBtn.setAttribute('aria-pressed', snowOn ? 'true' : 'false');
-      snowCanvas.classList.toggle('on', snowOn);
-      if(snowOn){
-        snowSize();
-        requestAnimationFrame(snowFrame);
-      } else {
-        sctx.clearRect(0, 0, SW, SH);
-      }
-    });
-  }
 })();
