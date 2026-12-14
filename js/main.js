@@ -1175,12 +1175,12 @@
        keeps typing across detail changes; snow is a white-flake
        overlay on its own fixed canvas, off by default; replay
        restarts the bloom and the typing through __replayScene;
-       fullscreen uses the real Fullscreen API and its label follows
-       fullscreenchange — and where that API is missing or refuses
+       fullscreen updates its label immediately on tap, tries the
+       real Fullscreen API, and where that API is missing or refuses
        (iPhone Safari, a frame without fullscreen permission), it
-       falls back to filling the viewport with the stage itself, so
-       the button still fills the screen and the label still tracks
-       the state. --- */
+       falls back at once to filling the viewport with the stage
+       itself, so the button always fills the screen and the label
+       tracks the real state in every case. --- */
 (function(){
   var detailBtn = document.getElementById('detailBtn');
   var snowBtn = document.getElementById('snowBtn');
@@ -1202,47 +1202,118 @@
     try{ if(window.__replayScene) window.__replayScene(); }catch(e){}
   }
 
-  /* ---------- fullscreen (real API, in-page fallback) ---------- */
+  /* ---------- fullscreen (real API, in-page fallback) ----------
+     The label NEVER waits for fullscreenchange alone. Every tap
+     updates the label immediately (optimistic), then the real
+     state reconciles it:
+       - real fullscreen succeeds  -> label stays "on", fallback off
+       - requestFullscreen rejects, throws, returns no promise and
+         never enters fullscreen, or fires fullscreenerror (the
+         common case inside a frame without fullscreen permission,
+         or when the call is not counted as a user gesture)
+         -> the viewport-fill fallback turns on at once: the stage
+         fills the screen (html.fs-fallback) and the label is "on"
+         because the screen really is filled
+       - exiting, from the button or Esc, in either mode
+         -> label "off" immediately, fallback class removed, and
+         exitFullscreen called when a real element is active.
+     fullscreenchange still syncs the label, so browser-driven
+     exits (Esc in real fullscreen, OS gestures) track correctly. */
   var fsFallback = false;
+  var fsPending = false;
   function fsElement(){
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
-  function syncFs(){
+  function setFsLabel(on){
     if(!fsBtn) return;
-    var on = !!fsElement() || fsFallback;
     fsBtn.textContent = on ? 'fullscreen: on' : 'fullscreen: off';
     fsBtn.classList.toggle('is-on', on);
     fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
+  function syncFs(){
+    var real = !!fsElement();
+    if(real && fsFallback){
+      fsFallback = false;
+      document.documentElement.classList.remove('fs-fallback');
+    }
+    setFsLabel(real || fsFallback);
+  }
   function setFsFallback(on){
     fsFallback = on;
+    fsPending = false;
     document.documentElement.classList.toggle('fs-fallback', on);
     try{ window.dispatchEvent(new Event('resize')); }catch(e){}
-    syncFs();
+    if(on) setFsLabel(true);
+    else setFsLabel(!!fsElement());
   }
-  function toggleFs(){
-    if(fsFallback){ setFsFallback(false); return; }
+  function enterFsFallback(){
+    /* Only enter if we are not already in real fullscreen. */
+    if(fsElement()){ fsPending = false; syncFs(); return; }
+    setFsFallback(true);
+  }
+  function exitFs(){
+    /* Immediate visible feedback first, then the async exit. */
+    setFsLabel(false);
+    fsPending = false;
+    if(fsFallback) setFsFallback(false);
     if(fsElement()){
       try{
-        var xp = document.exitFullscreen ? document.exitFullscreen() : null;
-        if(xp && xp.catch) xp.catch(function(){});
+        var exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+        var xp = exitFn ? exitFn.call(document) : null;
+        if(xp && xp.catch) xp.catch(function(){ syncFs(); });
+        if(xp && xp.then) xp.then(function(){ syncFs(); });
       }catch(e){}
-      setTimeout(syncFs, 60);
-      return;
     }
-    var el = document.documentElement;
-    var req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if(!req){ setFsFallback(true); return; }
-    try{
-      var rp = req.call(el);
-      if(rp && rp.catch) rp.catch(function(){ setFsFallback(true); });
-    }catch(e){ setFsFallback(true); }
-    setTimeout(syncFs, 60);
+    setFsLabel(false);
+    setTimeout(syncFs, 80);
   }
-  document.addEventListener('fullscreenchange', syncFs);
-  document.addEventListener('webkitfullscreenchange', syncFs);
+  function toggleFs(){
+    var currentlyOn = !!fsElement() || fsFallback;
+    if(currentlyOn){ exitFs(); return; }
+    /* Entering: update the label IMMEDIATELY on tap, before any
+       async fullscreen work, so the button always visibly reacts
+       even when the browser is about to reject the request. */
+    setFsLabel(true);
+    fsPending = true;
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if(!req){ enterFsFallback(); return; }
+    var rp;
+    try{
+      rp = req.call(el);
+    }catch(e){ enterFsFallback(); return; }
+    if(rp && typeof rp.then === 'function'){
+      rp.then(function(){
+        fsPending = false;
+        if(!fsElement() && !fsFallback) enterFsFallback();
+        else syncFs();
+      }).catch(function(){ enterFsFallback(); });
+      /* Safety net: a promise that never settles and never enters
+         fullscreen (some embedded browsers) still falls back. */
+      setTimeout(function(){
+        if(fsPending && !fsElement() && !fsFallback) enterFsFallback();
+      }, 450);
+    } else {
+      /* No promise (webkit / older APIs): if fullscreenchange has
+         not put us in real fullscreen shortly after the tap, the
+         request was refused silently — fall back. */
+      setTimeout(function(){
+        if(!fsElement() && !fsFallback) enterFsFallback();
+        else { fsPending = false; syncFs(); }
+      }, 350);
+    }
+  }
+  document.addEventListener('fullscreenchange', function(){ fsPending = false; syncFs(); });
+  document.addEventListener('webkitfullscreenchange', function(){ fsPending = false; syncFs(); });
+  document.addEventListener('mozfullscreenchange', function(){ fsPending = false; syncFs(); });
+  document.addEventListener('MSFullscreenChange', function(){ fsPending = false; syncFs(); });
+  document.addEventListener('fullscreenerror', function(){ enterFsFallback(); });
+  document.addEventListener('webkitfullscreenerror', function(){ enterFsFallback(); });
+  document.addEventListener('mozfullscreenerror', function(){ enterFsFallback(); });
   document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape' && fsFallback) setFsFallback(false);
+    if(e.key !== 'Escape' && e.key !== 'Esc') return;
+    if(fsFallback){ exitFs(); return; }
+    if(fsElement()) exitFs();
   });
   syncFs();
 
