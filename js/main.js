@@ -25,7 +25,13 @@
   var hintEl = document.getElementById('spinHint');
   if(!canvas || !stage) return;
   var ctx = canvas.getContext('2d');
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* Deliberately NOT read from matchMedia: this page's motion — spin,
+     bloom, typing, falling hearts, drifting petals, fireflies — must
+     run even when the browser reports prefers-reduced-motion. When
+     this flag followed that setting, every browser reporting it got
+     exactly one painted frame and a pre-printed message: the loop
+     never started, so nothing ever moved. It stays false, always. */
+  var reduceMotion = false;
 
   /* ---------- xterm 256-colour palette -> css rgb ---------- */
   var RGB = [];
@@ -1078,6 +1084,11 @@
     if(!started || reduceMotion) return;
     step(performance.now());
   }, 90);
+  /* coming back to the tab: repaint at once with the current
+     wall-clock angle instead of waiting for the next tick */
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && started && !reduceMotion) step(performance.now());
+  });
   canvas.addEventListener('pointerdown', function(){ toggleSpin(); });
   canvas.addEventListener('keydown', function(e){
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
@@ -1094,7 +1105,10 @@
        clearly visible — several percent of the screen per second —
        even in browsers where animations stall. --- */
 (function(){
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* Always runs — the emoji drift does not switch off when the
+     browser reports prefers-reduced-motion (see the bouquet script:
+     honoring it froze the emojis in place). */
+  var reduce = false;
   if(reduce) return;
   var entry = document.getElementById('entryScreen');
   if(!entry) return;
@@ -1133,12 +1147,14 @@
        sparkles, DPR capped, and the loop pauses while the tab is hidden
        or the canvas is scrolled out of view. --- */
 (function(){
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* Always animates — the star drift does not switch off when the
+     browser reports prefers-reduced-motion (see the bouquet script). */
+  var reduce = false;
   var canvas = document.getElementById('stars');
   if(!canvas) return;
   var ctx = canvas.getContext('2d');
   var stars = [];
-  var W = 0, H = 0, running = true, visible = true;
+  var W = 0, H = 0;
   function size(){
     var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     W = window.innerWidth; H = window.innerHeight;
@@ -1167,11 +1183,8 @@
     if(resizeQueued) return; resizeQueued = true;
     requestAnimationFrame(function(){ resizeQueued = false; size(); });
   }, {passive:true});
-  document.addEventListener('visibilitychange', function(){ visible = !document.hidden; });
   var last = 0;
-  function draw(now){
-    requestAnimationFrame(draw);
-    if(!visible) { last = now; return; }
+  function tickStars(now){
     var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
     last = now;
     var t = now / 1000;
@@ -1204,7 +1217,15 @@
     }
     ctx.globalAlpha = 1;
   }
+  function draw(now){
+    requestAnimationFrame(draw);
+    tickStars(now);
+  }
   requestAnimationFrame(draw);
+  /* timer fallback, same trick as the bouquet loop: when animation
+     frames are throttled (occluded window, battery saver), the stars
+     still get painted from the wall clock on a plain interval */
+  setInterval(function(){ tickStars(performance.now()); }, 50);
 })();
 /* --- Built-in soft music: starts on the tap that opens the page --- */
 (function(){
