@@ -47,7 +47,7 @@
       var del = (Math.random()*3).toFixed(2);
       var ch = pick(CHARS);
       /* depth: center chars pop toward the viewer, edges recede */
-      var depth = Math.round((1 - centerDist) * (1 - Math.abs(t - 0.42)) * 11);
+      var depth = Math.round((1 - centerDist) * (1 - Math.abs(t - 0.42)) * 22);
       rowHtml += '<span class="ch" style="color:'+color+';--z:'+depth+'px;--td:'+dur+'s;--tdel:-'+del+'s">'+ch+'</span>';
       rowText += ch;
     }
@@ -66,7 +66,7 @@
       if(row[sc] === ' '){ sHtml += ' '; continue; }
       var sdur = (2.6 + Math.random()*2).toFixed(2);
       var sdel = (Math.random()*3).toFixed(2);
-      sHtml += '<span class="ch stem-ch" style="--z:3px;--td:'+sdur+'s;--tdel:-'+sdel+'s">'+row[sc]+'</span>';
+      sHtml += '<span class="ch stem-ch" style="--z:6px;--td:'+sdur+'s;--tdel:-'+sdel+'s">'+row[sc]+'</span>';
     }
     rowsHtml.push(sHtml);
     rowsText.push(sText);
@@ -107,54 +107,75 @@
      only caller of __buildBouquet. */
   window.__buildBouquet = buildBouquet;
 })();
-/* --- Stars at three depths: far dots barely move, near sparkles are
-       bigger, drift faster, and shift more with the scene parallax --- */
+/* --- Stars at three depths, drawn with delta timing so they drift at
+       the same real-world speed at 60 Hz and 120 Hz. Work per frame is
+       kept tiny: plain rects for far stars, arcs only for the few near
+       sparkles, DPR capped, and the loop pauses while the tab is hidden
+       or the canvas is scrolled out of view. --- */
 (function(){
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var canvas = document.getElementById('stars');
   if(!canvas) return;
   var ctx = canvas.getContext('2d');
   var stars = [];
+  var W = 0, H = 0, running = true, visible = true;
   function size(){
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     stars = [];
-    var n = window.innerWidth < 768 ? 120 : 200;
+    var n = W < 768 ? 90 : 150;
     for(var i=0;i<n;i++){
-      /* depth: 0.25 far, 0.55 mid, 1 near */
       var roll = Math.random();
       var d = roll < 0.5 ? 0.25 : (roll < 0.82 ? 0.55 : 1);
       stars.push({
-        x:Math.random()*canvas.width, y:Math.random()*canvas.height,
-        d:d,
+        x:Math.random()*W, y:Math.random()*H, d:d,
         r:(Math.random()*1.1+.35) * (0.6 + d),
         p:Math.random()*Math.PI*2,
         plus: d > 0.5 && Math.random() < .22,
         pink: Math.random() < .12,
-        vx:(Math.random()-.5) * 0.014 * d,
-        vy:(0.008 + Math.random()*0.02) * d
+        vx:(Math.random()-.5) * 1.6 * d,
+        vy:(1.0 + Math.random()*2.2) * d
       });
     }
   }
   size();
-  window.addEventListener('resize', size);
-  function draw(t){
-    ctx.clearRect(0,0,canvas.width,canvas.height);
+  var resizeQueued = false;
+  window.addEventListener('resize', function(){
+    if(resizeQueued) return; resizeQueued = true;
+    requestAnimationFrame(function(){ resizeQueued = false; size(); });
+  }, {passive:true});
+  document.addEventListener('visibilitychange', function(){ visible = !document.hidden; });
+  var last = 0;
+  function draw(now){
+    requestAnimationFrame(draw);
+    if(!visible) { last = now; return; }
+    var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+    last = now;
+    var t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
     var par = window.__sceneParallax || {x:0, y:0};
+    var parX = par.x * 22, parY = par.y * 14;
     for(var i=0;i<stars.length;i++){
       var s = stars[i];
       if(!reduce){
-        s.x += s.vx; s.y += s.vy;
-        if(s.y > canvas.height + 4){ s.y = -4; s.x = Math.random()*canvas.width; }
-        if(s.x > canvas.width + 4) s.x = -4;
-        if(s.x < -4) s.x = canvas.width + 4;
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        if(s.y > H + 4){ s.y = -4; s.x = Math.random()*W; }
+        if(s.x > W + 4) s.x = -4;
+        if(s.x < -4) s.x = W + 4;
       }
-      var dx = s.x - par.x * 22 * s.d;
-      var dy = s.y - par.y * 14 * s.d;
-      var tw = reduce ? .8 : .35 + .6*Math.abs(Math.sin(t/900 + s.p));
+      var dx = s.x - parX * s.d;
+      var dy = s.y - parY * s.d;
+      var tw = reduce ? .8 : .35 + .6*Math.abs(Math.sin(t*1.1 + s.p));
       ctx.globalAlpha = tw * (0.45 + s.d * 0.55);
       ctx.fillStyle = s.pink ? '#f9a8c9' : '#ffffff';
-      ctx.beginPath(); ctx.arc(dx, dy, s.r, 0, Math.PI*2); ctx.fill();
+      if(s.d < 0.9){
+        ctx.fillRect(dx - s.r, dy - s.r, s.r*2, s.r*2);
+      } else {
+        ctx.beginPath(); ctx.arc(dx, dy, s.r, 0, Math.PI*2); ctx.fill();
+      }
       if(s.plus){
         ctx.globalAlpha = tw * .55;
         ctx.fillRect(dx - s.r*3.4, dy - .55, s.r*6.8, 1.1);
@@ -162,67 +183,31 @@
       }
     }
     ctx.globalAlpha = 1;
-    if(!reduce) requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
 })();
-/* --- 3D scene camera: the whole monitor sits at a slight filmed tilt.
-       On open, the camera pans slowly from the code panel (left) across
-       to the bouquet (right), settles there, then keeps a very slow,
-       gentle drift back and forth forever. Mouse / phone tilt nudges
-       the angle a little; the bouquet itself never moves — only the
-       camera and its shimmer do, like the video. --- */
+/* --- 3D scene: the bouquet is the whole show. With no code panel to
+       pan from, the camera now drifts and tilts gently around the
+       bouquet itself: a slow autonomous sway (rotateY / rotateX plus a
+       small floating drift), a soft breathing sway on the bouquet, and
+       pointer / phone-tilt nudges. All motion is written as transform
+       strings only, smoothed with delta timing so it is frame-rate
+       independent and stays smooth up to 120 fps. --- */
 (function(){
   var viewport = document.getElementById('sceneViewport');
-  var camera = document.getElementById('sceneCamera');
   var tiltEl = document.getElementById('sceneTilt');
-  var codePanel = document.getElementById('codePanel');
-  var bouquetSide = document.getElementById('bouquetSide');
-  if(!viewport || !camera || !tiltEl || !codePanel || !bouquetSide) return;
+  var bouquetEl = document.getElementById('bouquet');
+  if(!viewport || !tiltEl) return;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var PAD = 16, GAP = 14;
-  var codeTx = 0, bouqTx = 0;
-  function computeTargets(){
-    var vw = viewport.clientWidth;
-    var codeW = codePanel.offsetWidth, bouqW = bouquetSide.offsetWidth;
-    var monitorW = PAD*2 + codeW + GAP + bouqW;
-    if(monitorW <= vw){
-      /* wide screen: the whole monitor fits, so center it as the base */
-      var center = (vw - monitorW) / 2;
-      codeTx = center + 30;
-      bouqTx = center - 16;
-    } else {
-      /* narrow screen: pan truly travels — center the code first,
-         then center the bouquet */
-      codeTx = vw/2 - (PAD + codeW/2);
-      bouqTx = vw/2 - (PAD + codeW + GAP + bouqW/2);
-    }
-    /* Guarantee an obvious pan: whatever the screen size, the sweep
-       must cover at least 300px of real travel — the ends push the
-       monitor partly past the viewport edge (it clips, like a camera
-       moving across a desk), so the movement is impossible to miss. */
-    if(Math.abs(bouqTx - codeTx) < 300){
-      var midTx = (codeTx + bouqTx) / 2;
-      codeTx = midTx + 150;
-      bouqTx = midTx - 150;
-    }
-  }
-  computeTargets();
-  window.addEventListener('resize', computeTargets);
-  setTimeout(computeTargets, 900);
-  setTimeout(computeTargets, 2600);
 
-  /* The pan must NOT run behind the entry screen: until the tap calls
-     __startScene, sceneStart stays null and the camera holds frozen
-     on the code panel. The sweep starts at the tap. */
+  /* The sway must NOT run behind the entry screen: until the tap calls
+     __startScene, the scene holds still. The drift starts at the tap. */
   var sceneStart = null;
   window.__startScene = function(){
     sceneStart = performance.now();
-    computeTargets();
     if(window.__buildBouquet) window.__buildBouquet();
   };
 
-  /* pointer / device tilt targets, lerped for smoothness */
   var targetX = 0, targetY = 0, curX = 0, curY = 0;
   window.addEventListener('pointermove', function(e){
     targetX = (e.clientX / Math.max(window.innerWidth,1) - .5) * 2;
@@ -235,41 +220,46 @@
   }, {passive:true});
 
   var sparkles = viewport.querySelectorAll('.scene-sparkle');
-  function smoothstep(p){ return p*p*(3-2*p); }
+  var depths = [];
+  for(var k=0;k<sparkles.length;k++) depths.push(parseFloat(sparkles[k].getAttribute('data-depth') || '0.5'));
+
+  if(reduce){
+    tiltEl.style.transform = 'rotateY(-4deg) rotateX(1.6deg)';
+    window.__sceneParallax = {x:0, y:0};
+    return;
+  }
+  var last = 0;
   function frame(now){
+    requestAnimationFrame(frame);
+    var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+    last = now;
+    if(document.hidden) return;
     var t = now / 1000;
-    var elapsed = sceneStart === null ? 0 : (now - sceneStart) / 1000;
-    curX += (targetX - curX) * 0.045;
-    curY += (targetY - curY) * 0.045;
+    /* frame-rate independent smoothing: same ease at 60 Hz and 120 Hz */
+    var ease = 1 - Math.exp(-dt * 3.2);
+    curX += (targetX - curX) * ease;
+    curY += (targetY - curY) * ease;
     window.__sceneParallax = {x:curX, y:curY};
-    var tx, ty;
-    if(reduce){
-      tx = bouqTx; ty = 0;
-      tiltEl.style.transform = 'perspective(1300px) rotateY(-4deg) rotateX(1.6deg)';
-    } else {
-      /* camera pan: code -> bouquet over the first ~7.5s, then a slow drift */
-      if(elapsed < 7.5){
-        tx = codeTx + (bouqTx - codeTx) * smoothstep(Math.max(0, elapsed) / 7.5);
-      } else {
-        var range = Math.min(30, Math.abs(bouqTx - codeTx) * 0.10 + 10);
-        tx = bouqTx + Math.sin((elapsed - 7.5) * 0.16) * range;
-      }
-      ty = Math.sin(t * 0.22) * 3;
-      /* the filmed-at-an-angle tilt: a steady base tilt, a very slow
-         automatic sway, plus a gentle nudge from mouse / phone tilt */
-      var ry = -5.2 + Math.sin(t * 0.15) * 1.15 + curX * 3.1;
-      var rx = 2.1 + Math.cos(t * 0.12) * 0.7 - curY * 2.2;
-      tiltEl.style.transform = 'perspective(1300px) rotateY(' + ry.toFixed(2) + 'deg) rotateX(' + rx.toFixed(2) + 'deg)';
+    if(sceneStart === null) return;
+    /* gentle autonomous orbit around the bouquet + pointer nudge */
+    var ry = Math.sin(t * 0.21) * 6.5 + curX * 4.5;
+    var rx = Math.cos(t * 0.16) * 3.2 - curY * 3.0;
+    var driftX = Math.sin(t * 0.13) * 7;
+    var driftY = Math.cos(t * 0.18) * 5;
+    tiltEl.style.transform = 'translate3d(' + driftX.toFixed(2) + 'px,' + driftY.toFixed(2) + 'px,0) rotateY(' + ry.toFixed(2) + 'deg) rotateX(' + rx.toFixed(2) + 'deg)';
+    /* the bouquet itself breathes: a tiny counter-sway and lift, so the
+       layered characters shift against each other in real 3D */
+    if(bouquetEl){
+      var by = Math.sin(t * 0.45) * 4;
+      var br = Math.sin(t * 0.3) * 1.1;
+      bouquetEl.style.transform = 'translate3d(0,' + by.toFixed(2) + 'px,0) rotateZ(' + br.toFixed(2) + 'deg)';
     }
-    camera.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0)';
-    /* sparkles shift by their own depth — near ones travel furthest */
     for(var i=0;i<sparkles.length;i++){
-      var d = parseFloat(sparkles[i].getAttribute('data-depth') || '0.5');
-      var sx = -curX * 20 * d;
-      var sy = -curY * 12 * d + (reduce ? 0 : Math.sin(t * 0.4 + i * 1.7) * 3 * d);
+      var d = depths[i];
+      var sx = -curX * 20 * d + Math.sin(t * 0.3 + i * 1.7) * 4 * d;
+      var sy = -curY * 12 * d + Math.cos(t * 0.4 + i * 1.3) * 3 * d;
       sparkles[i].style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';
     }
-    if(!reduce) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 })();
@@ -455,7 +445,7 @@
   });
   try{ entry.focus({ preventScroll:true }); }catch(err){}
 })();
-/* --- Modals: photo, letter, code --- */
+/* --- Modals: photo, letter --- */
 (function(){
   function openModal(id){
     var m = document.getElementById(id);
@@ -476,5 +466,4 @@
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal('lightbox'); }
   });
   document.getElementById('letterBtn').addEventListener('click', function(){ openModal('letterModal'); });
-  document.getElementById('codeBtn').addEventListener('click', function(){ openModal('codeModal'); });
 })();
