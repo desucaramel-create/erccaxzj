@@ -19,9 +19,9 @@
     if(t < 0.58) return 1;
     return 2;
   }
-  /* Build every row up front (so the layout never shifts), then reveal
-     them one by one, top to bottom — like the code printing the bouquet
-     live. Each character also gets its own depth (--z): the middle of the
+  /* Build every row up front and show them all at once: the bouquet is
+     complete from the very first frame and its shape never changes.
+     Each character also gets its own depth (--z): the middle of the
      bouquet sits closest to the viewer, the edges fall back. */
   var rowsHtml = [];
   var rowsText = [];
@@ -76,36 +76,9 @@
   var ghostText = rowsText.join('\n');
   document.querySelectorAll('.bouquet-ghost').forEach(function(g){ g.textContent = ghostText; });
 
-  var side = document.getElementById('bouquetSide');
-  var rowEls = pre.querySelectorAll('.b-row');
-  var buildTimer = null;
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function buildBouquet(){
-    if(buildTimer){ clearInterval(buildTimer); buildTimer = null; }
-    if(side) side.classList.remove('is-built');
-    rowEls.forEach(function(el){ el.classList.remove('on'); });
-    if(reduceMotion){
-      rowEls.forEach(function(el){ el.classList.add('on'); });
-      if(side) side.classList.add('is-built');
-      return;
-    }
-    var i = 0;
-    /* ~165ms per row x 32 rows: the print visibly takes over 5 seconds,
-       one row appearing after another, like code printing live */
-    buildTimer = setInterval(function(){
-      if(i < rowEls.length){
-        rowEls[i].classList.add('on');
-        i++;
-      } else {
-        clearInterval(buildTimer); buildTimer = null;
-        if(side) side.classList.add('is-built');
-      }
-    }, 165);
-  }
-  /* The build must NOT run behind the entry screen: rows stay hidden
-     (opacity 0) until the tap calls window.__startScene, which is the
-     only caller of __buildBouquet. */
-  window.__buildBouquet = buildBouquet;
+  /* Nothing to start or reveal: the bouquet rendered above is already
+     complete and fully visible. Its only motion is the CSS twinkle on
+     each character — a gentle shimmer of brightness, like the video. */
 })();
 /* --- Stars at three depths, drawn with delta timing so they drift at
        the same real-world speed at 60 Hz and 120 Hz. Work per frame is
@@ -186,26 +159,29 @@
   }
   requestAnimationFrame(draw);
 })();
-/* --- 3D scene: the bouquet is the whole show. With no code panel to
-       pan from, the camera now drifts and tilts gently around the
-       bouquet itself: a slow autonomous sway (rotateY / rotateX plus a
-       small floating drift), a soft breathing sway on the bouquet, and
-       pointer / phone-tilt nudges. All motion is written as transform
-       strings only, smoothed with delta timing so it is frame-rate
-       independent and stays smooth up to 120 fps. --- */
+/* --- Camera only: like the video, the bouquet itself never moves —
+       no rotation, no sway, no breathing. It sits at one fixed slight
+       tilt, fully formed, and only the camera drifts: a slow, gentle,
+       continuous pan across the scene, as if filming a monitor. The
+       drift is a pure translation of the whole scene at a constant
+       tilt, written as transform strings only and smoothed with delta
+       timing, so it stays frame-rate independent and smooth up to
+       120 fps. Pointer / phone-tilt only nudge the camera's parallax,
+       never the bouquet. --- */
 (function(){
   var viewport = document.getElementById('sceneViewport');
   var tiltEl = document.getElementById('sceneTilt');
-  var bouquetEl = document.getElementById('bouquet');
   if(!viewport || !tiltEl) return;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* The sway must NOT run behind the entry screen: until the tap calls
-     __startScene, the scene holds still. The drift starts at the tap. */
+  /* The fixed tilted perspective: set once, never animated. */
+  var TILT = 'rotateY(-5deg) rotateX(2deg)';
+
+  /* The camera drift must NOT run behind the entry screen: until the
+     tap calls __startScene, the camera holds still. */
   var sceneStart = null;
   window.__startScene = function(){
     sceneStart = performance.now();
-    if(window.__buildBouquet) window.__buildBouquet();
   };
 
   var targetX = 0, targetY = 0, curX = 0, curY = 0;
@@ -224,10 +200,11 @@
   for(var k=0;k<sparkles.length;k++) depths.push(parseFloat(sparkles[k].getAttribute('data-depth') || '0.5'));
 
   if(reduce){
-    tiltEl.style.transform = 'rotateY(-4deg) rotateX(1.6deg)';
+    tiltEl.style.transform = TILT;
     window.__sceneParallax = {x:0, y:0};
     return;
   }
+  tiltEl.style.transform = TILT;
   var last = 0;
   function frame(now){
     requestAnimationFrame(frame);
@@ -241,19 +218,12 @@
     curY += (targetY - curY) * ease;
     window.__sceneParallax = {x:curX, y:curY};
     if(sceneStart === null) return;
-    /* gentle autonomous orbit around the bouquet + pointer nudge */
-    var ry = Math.sin(t * 0.21) * 6.5 + curX * 4.5;
-    var rx = Math.cos(t * 0.16) * 3.2 - curY * 3.0;
-    var driftX = Math.sin(t * 0.13) * 7;
-    var driftY = Math.cos(t * 0.18) * 5;
-    tiltEl.style.transform = 'translate3d(' + driftX.toFixed(2) + 'px,' + driftY.toFixed(2) + 'px,0) rotateY(' + ry.toFixed(2) + 'deg) rotateX(' + rx.toFixed(2) + 'deg)';
-    /* the bouquet itself breathes: a tiny counter-sway and lift, so the
-       layered characters shift against each other in real 3D */
-    if(bouquetEl){
-      var by = Math.sin(t * 0.45) * 4;
-      var br = Math.sin(t * 0.3) * 1.1;
-      bouquetEl.style.transform = 'translate3d(0,' + by.toFixed(2) + 'px,0) rotateZ(' + br.toFixed(2) + 'deg)';
-    }
+    /* the slow camera pan: the whole scene slides gently back and
+       forth and up and down at the fixed tilt — the bouquet inside it
+       does not rotate, sway, or change in any way */
+    var driftX = Math.sin(t * 0.11) * 16 + curX * 9;
+    var driftY = Math.cos(t * 0.085) * 10 + curY * 6;
+    tiltEl.style.transform = 'translate3d(' + driftX.toFixed(2) + 'px,' + driftY.toFixed(2) + 'px,0) ' + TILT;
     for(var i=0;i<sparkles.length;i++){
       var d = depths[i];
       var sx = -curX * 20 * d + Math.sin(t * 0.3 + i * 1.7) * 4 * d;
