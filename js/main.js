@@ -4,8 +4,8 @@
        27 flowers on a dome (8 roses, 5 daisies/asters, 5 sakura,
        4 tulips, 3 lilies, 2 sunflowers) plus 3 round hydrangea
        clusters, leaves, lavender, eucalyptus and baby's breath,
-       over a paper wrap cone with printed hearts, tissue paper, a
-       ribbon with a bow, swaying tails and a swinging tag — projected
+       over a paper wrap cone with printed hearts, tissue paper and
+       a swinging tag — projected
        with perspective into a character grid with a z-buffer and
        per-cell lighting, painted on canvas. Flowers bloom one by one
        (ease-out-back, staggered like the program), then the whole
@@ -92,7 +92,7 @@
   var EUCALYPTUS = [22,28,29,35,65,72,107,108,114], CORE_GREEN = [22,22,23,28,29,34];
   var PAPER_PINK = [168,174,211,211,217,217,224], PAPER_LAV = [168,174,183,211,217,224];
   var PAPER_CREAM = [211,217,218,224,225,230], TISSUE = [138,175,181,218,224,225,231];
-  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [124,160,167,197,203,210,217];
+  var TISSUE_LAV = [97,103,140,147,183,189,225];
   var HEART_PRINT = [197,204,211,218], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
   var CUT_END = [151,187,230], HEART_COLORS = [161,197,204,205,211,218], PETAL_COLORS = [175,211,217,218,224,225];
 
@@ -188,13 +188,13 @@
       pts.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal,
                 tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
     }
-    /* the bow lives in its own list: it is drawn facing the viewer on
-       the front of the cone (see renderFrame), not spun with the rest */
-    var bowPts = [];
-    function BP(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
-      bowPts.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal,
-                tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
-    }
+    /* the ribbon and bow are NOT part of the character scene any
+       more: they are an SVG overlay pinned over the canvas at the
+       dome-cone junction (see .ribbon-overlay and the positioning
+       script after this engine). The canvas ribbon — band, bow,
+       tails, and the grid stamp that guaranteed them — kept washing
+       out into the cone's pink paper at every detail level, so
+       nothing ribbon-shaped is collected or drawn here at all. */
     var twoPi = 2 * Math.PI;
     var i, j, k;
 
@@ -444,51 +444,8 @@
     collar(0.24, 0.45, 0.34, 0.66, 18, 120, TISSUE, 0.07, 0.07, 0.4);
     collar(0.24, 0.56, 0.32, 0.50, 14, 100, TISSUE_LAV, 0.06, 0.06, 2.0);
 
-    /* ribbon band around the cone */
-    var br = coneR(BY) + 0.012;
-    var nbBand = n1(110);
-    for(j=0;j<nbBand;j++){
-      var phB = j / nbBand * twoPi;
-      var cB = Math.cos(phB), sB = Math.sin(phB);
-      [-0.048, -0.024, 0.0, 0.024, 0.048].forEach(function(dy){
-        var rrB = br + KC * dy;
-        P(rrB * cB, BY + dy, rrB * sB, cB, -0.1, sB, RIBBON,
-          0.48 + 0.12 * Math.sin(3 * phB) + (dy === 0.0 ? 0.12 : 0), true, null, 0);
-      });
-    }
-
-    /* the bow: two big loops and a knot, on the front of the cone —
-       collected into bowPts so it is always drawn facing the viewer */
-    var k0y = BY, k0z = coneR(BY) + 0.05;
-    var e1 = [1, 0, 0], e2 = norm([0, 1, KC]), nB = norm([0, -KC, 1]);
-    function bowPt(xx, yy, h){
-      return [xx * e1[0] + yy * e2[0] + nB[0] * h,
-              k0y + xx * e1[1] + yy * e2[1] + nB[1] * h,
-              k0z + xx * e1[2] + yy * e2[2] + nB[2] * h];
-    }
-    var BL = 0.33, BW = 0.13;
-    var nuB = n1(40), nvB = n1(13);
-    [-1, 1].forEach(function(sideS){
-      var alpha = 0.42;
-      var dx2 = sideS * Math.cos(alpha), dy2 = Math.sin(alpha);
-      var px2 = -dy2, py2 = dx2;
-      for(var iu=0; iu<nuB; iu++){
-        var uu = 0.06 + 0.94 * iu / (nuB - 1);
-        var wv = BW * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(uu, 0.8))), 0.8) * Math.min(1, 0.35 + uu * 1.2);
-        for(var iv=0; iv<nvB; iv++){
-          var vv = iv / (nvB - 1) * 2 - 1;
-          var xx = dx2 * BL * uu + px2 * wv * vv;
-          var yy = dy2 * BL * uu + py2 * wv * vv;
-          var toneB = 0.48 - 0.30 * (1 - Math.abs(vv)) * Math.sin(Math.PI * uu) + (Math.abs(vv) > 0.8 ? 0.10 : 0);
-          var pb = bowPt(xx, yy, 0.010);
-          BP(pb[0], pb[1], pb[2], nB[0], nB[1], nB[2], RIBBON, toneB, true, null, 0.06);
-        }
-      }
-    });
-    for(i=0;i<6;i++) for(j=0;j<6;j++){
-      var pk = bowPt((i / 5 * 2 - 1) * 0.046, (j / 5 * 2 - 1) * 0.040, 0.020);
-      BP(pk[0], pk[1], pk[2], nB[0], nB[1], nB[2], RIBBON, 0.58 - 0.08 * j / 5, true, null, 0.08);
-    }
+    /* (no ribbon band or bow points here — the ribbon is the SVG
+       overlay now; see the note where bowPts used to be collected) */
 
     /* cut stem ends fanning out below the wrap, and the twine rings */
     for(i=0;i<9;i++){
@@ -536,15 +493,16 @@
     var stars = [];
     for(i=0;i<70;i++) stars.push([rnd.random(), rnd.random(), rnd.uniform(0, 6.28), rnd.uniform(0.6, 2.2)]);
 
-    return { pts: pts, bowPts: bowPts, flowers: flowers, babies: babies, sparkles: sparkles, flies: flies, stars: stars, K: K };
+    return { pts: pts, flowers: flowers, babies: babies, sparkles: sparkles, flies: flies, stars: stars, K: K };
   }
 
-  /* ================= dynamic_points: swaying ribbon tails + cords,
-       and the little tag swinging on its string ================= */
-  /* the dynamic points (ribbon tails, cords, swinging tag) are
-     rebuilt every frame; they write into a reused object pool
-     instead of allocating hundreds of fresh objects per frame,
-     which was a steady source of GC jank on phones */
+  /* ================= dynamic_points: the little tag swinging on
+       its string (the ribbon tails that used to sway here are part
+       of the SVG ribbon overlay now, not the character scene) === */
+  /* the dynamic points are rebuilt every frame; they write into a
+     reused object pool instead of allocating hundreds of fresh
+     objects per frame, which was a steady source of GC jank on
+     phones */
   var dynPool = [], dynLen = 0;
   function dynamicPoints(t, K){
     dynLen = 0;
@@ -556,35 +514,6 @@
       o.tone = tone || 0; o.two = two !== false; o.ov = ov || null; o.zb = zb || 0;
     }
     var i, j;
-    var nu = Math.max(8, Math.floor(24 * K)), nv = Math.max(3, Math.floor(5 * K));
-    [-1, 1].forEach(function(sideS){
-      for(i=0;i<nu;i++){
-        var u = i / (nu - 1);
-        var sway = 0.035 * Math.sin(t * 1.7 + sideS * 0.9 + u * 2.0) * u;
-        var xo = sideS * (0.040 + 0.065 * u) + sway;
-        var y = BY - 0.045 - 0.30 * u;
-        for(j=0;j<nv;j++){
-          var v = j / (nv - 1) * 2 - 1;
-          if(u > 1 - 0.14 * (1 - Math.abs(v))) continue;
-          var oc = onCone(xo + 0.020 * v, y, 0.016);
-          P(oc[0], y, oc[1], oc[2][0], oc[2][1], oc[2][2], RIBBON,
-            0.28 + 0.2 * Math.sin(5 * u + sideS) + 0.08 * (1 - Math.abs(v)), true, null, 0.015);
-        }
-      }
-    });
-    var nc = Math.max(14, Math.floor(28 * K));
-    for(k=0;k<4;k++){
-      var sideC = k % 2 === 0 ? -1 : 1;
-      var ph0 = k * 1.3;
-      for(i=0;i<nc;i++){
-        var uc = i / (nc - 1);
-        var swayC = 0.03 * Math.sin(t * 1.9 + k) * uc;
-        var xoC = sideC * (0.050 + 0.05 * uc + 0.012 * k) + 0.016 * Math.sin(uc * Math.PI * 7 + ph0) * (0.3 + uc) + swayC;
-        var yC = BY - 0.05 - (0.20 + 0.03 * k) * uc;
-        var ocC = onCone(xoC, yC, 0.018 + 0.018 * Math.cos(uc * Math.PI * 7 + ph0) * uc);
-        P(ocC[0], yC, ocC[1], ocC[2][0], ocC[2][1], ocC[2][2], RIBBON, 0.32 + 0.2 * Math.cos(uc * 20 + k), true, null, 0.02);
-      }
-    }
     var th = 0.16 * Math.sin(t * 1.25);
     var ax = Math.sin(th), ay = -Math.cos(th);
     var px = Math.cos(th), py = Math.sin(th);
@@ -877,7 +806,7 @@
      the shoulder the outline TUCKS IN along a smooth underside
      curve and lands on the paper wrap cone, then follows the cone
      down to its tip; below the tip a narrow corridor remains for
-     the cut stem ends, the twine and the ribbon-tail tips. The
+     the cut stem ends, the twine and the swinging tag. The
      full ellipse this replaces ran flower texture down both sides
      of the cone to below the cone's own tip, so the settled
      bouquet read as a round ball with a V notch where the cone
@@ -985,9 +914,10 @@
   /* the paper wrap's guaranteed region: the cone's own trapezoid,
      from just below the dome's equator to just past its tip.
      paintConeBase lays a paper-pattern base here and
-     guaranteeCone re-fills any gap, so the cone — with the ribbon
-     band and bow the scene draws on its front — is solid in the
-     settled state every frame, not only mid-bloom. */
+     guaranteeCone re-fills any gap, so the cone is solid in the
+     settled state every frame, not only mid-bloom. (The ribbon
+     band and bow over its front are the SVG overlay, not scene
+     points, so they never pass through this fill.) */
   function inConeFill(dxN, dyN){
     var yw = CEN[1] - 0.88 * dyN;
     if(yw > 0.10 || yw < Y0 - 0.02) return false;
@@ -1119,8 +1049,8 @@
   }
   /* the cone's guarantee, mirroring guaranteeDome: every cell in
      the wrap's trapezoid must end the frame as a solid paper
-     cell. A real solid point (a cone point, the ribbon band, a
-     stem crossing in front) stays exactly as drawn; a faint
+     cell. A real solid point (a cone point, a stem crossing in
+     front) stays exactly as drawn; a faint
      glyph is upgraded to a solid one in its own colour; an
      empty cell, a sky star, or a cell still owned by the dome's
      pattern base takes the paper pattern. Runs after
@@ -1146,123 +1076,9 @@
       }
     }
   }
-  /* the ribbon guarantee: the band and the bow, painted LAST among
-     the guarantees, in the cone's own front-view coordinates — the
-     same (dxW, yw) space inConeFill uses, which is spin-independent
-     because the cone is a surface of revolution and the bow is
-     pinned to its front. The scene's own ribbon points are only
-     ~2 rows tall for the band and are the same pink as the paper
-     around them, so in the rendered frame the band vanished into
-     the cone and the bow into the noise. This pass stamps the band
-     (a wide solid deep-red strip across the full cone at BY), the
-     bow (two big solid loops resting on the band, their centres
-     shaded deep where the ribbon folds, and a bright knot sitting
-     clearly above the band between them) and two tails hanging
-     below the band down the cone front, all in ribbon reds that
-     contrast strongly with the pink paper, over whatever the
-     scatter left there — big enough to read as band, bow and
-     tails at the rendered size, in the settled state every frame,
-     spinning or paused. */
-  function ribbonPattern(row, col, kind){
-    var hs = cellHash(row, col, 719, 271);
-    var u = hs[0], u2 = hs[1];
-    /* Ribbon reds taken straight from the ribbon palette as raw
-       indices — NOT palAt at paper brightness. The first stamp
-       used the palette's bright end, the same light pinks and
-       peaches as the paper itself, and in the rendered capture
-       the band and bow blended straight into the cone. So the
-       parts are shaded like a real ribbon against the wrap's
-       pink paper (palette indices 211-224, clear-to-light
-       pinks): the BAND is the deepest red (88 / 124 / 160), the
-       bow's LOOPS and TAILS a mid red (160 / 167) — kept clear of
-       the knot's reds, or the knot drowns in the loops — the KNOT
-       the brightest (197 / 203 / 204), and each loop's centre a
-       deep shadow red (88 / 124) where the ribbon folds in. Four
-       distinct values, so band, loops, knot and tails can all be
-       told apart at rendered size. (Palette indices are cube
-       coordinates, not shades of one hue: 166 here would be
-       (215,95,0), an orange, and 209 a salmon — both avoided.) */
-    var sets = [[88, 124, 124, 160], [160, 167, 167, 160], [197, 203, 204, 203], [160, 167, 160, 167], [88, 124, 160, 124]];
-    var set = sets[kind] || sets[0];
-    var ch = kind === 2 ? 64 : (u < 0.62 ? 64 : 37);
-    return [ch, set[Math.floor(u2 * set.length) % set.length]];
-  }
-  /* which ribbon part, if any, owns the front-view cell (dxW, yw):
-     0 band, 1 loop, 2 knot, 3 tail, 4 loop fold. The parts are laid
-     out so each one reads on its own at rendered size: the band is
-     a WIDE solid strip across the full cone at BY (0.28 tall, a
-     touch wider than the cone itself, the way a wrapped ribbon
-     overlaps the paper); the bow's two loops are big solid ellipses
-     resting on the band's top edge (centred at BY + 0.32, 0.44 wide
-     and 0.32 tall each — WIDER than the band, so the bow's outline
-     steps out past it instead of merging into one red rectangle),
-     their centres shaded deep red where the ribbon folds in — NOT
-     left as paper holes, which at this scale broke the loops into
-     unreadable rings; the knot is a bright block sitting clearly
-     ABOVE the band, in the gap between the loops; and the two tails
-     hang below the band down the cone front as NARROW strips close
-     to the centre, so the pink paper still frames them on the
-     narrowing cone — the first wide tails covered the whole lower
-     cone and it read red, not pink, below the band. Earlier stamps
-     also failed by size, not by presence: a ~3-row band and ~2-row
-     ring loops rendered as one red smudge of flower characters. */
-  function ribbonKind(dxW, yw){
-    var kind = -1;
-    if(Math.abs(yw - BY) <= 0.14 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.06) kind = 0;
-    if(yw < BY - 0.14 && yw >= BY - 0.50){
-      var dropT = (BY - 0.14) - yw;
-      var tc = 0.045 + dropT * 0.13;
-      if(Math.abs(Math.abs(dxW) - tc) <= 0.045 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.06) kind = 3;
-    }
-    var exL = (dxW + 0.230) / 0.220, exR = (dxW - 0.230) / 0.220;
-    var eyL = (yw - (BY + 0.320)) / 0.160;
-    var qLoop = Math.min(exL * exL + eyL * eyL, exR * exR + eyL * eyL);
-    if(qLoop <= 1.0) kind = qLoop < 0.28 ? 4 : 1;
-    if(Math.abs(dxW) <= 0.085 && Math.abs(yw - (BY + 0.320)) <= 0.100) kind = 2;
-    return kind;
-  }
-  function guaranteeRibbon(){
-    var g = domeGeom();
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      var yw = CEN[1] - 0.88 * dyN;
-      if(yw > BY + 0.50 || yw < BY - 0.52) continue;
-      for(var col = 0; col < cols; col++){
-        var dxW = (col + 0.5 - g.fx) / g.rx * 0.88;
-        var kind = ribbonKind(dxW, yw);
-        if(kind < 0) continue;
-        var idx = row * cols + col;
-        var pat = ribbonPattern(row, col, kind);
-        chars[idx] = pat[0];
-        colors[idx] = pat[1];
-        if(zbuf[idx] < -4) zbuf[idx] = -4;
-      }
-    }
-  }
-  /* the ribbon's own repair, run with repairCrown after the
-     particles: a falling petal speck ('.', ',', a quote) plotted at
-     z = 1e6 punched a visible hole in the band or a loop. Any
-     ribbon cell carrying a petal glyph is restamped. (Hearts are
-     left alone — a heart resting on the ribbon reads as one of the
-     page's falling hearts, not as damage.) */
-  function repairRibbon(){
-    var g = domeGeom();
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      var yw = CEN[1] - 0.88 * dyN;
-      if(yw > BY + 0.50 || yw < BY - 0.52) continue;
-      for(var col = 0; col < cols; col++){
-        var idx = row * cols + col;
-        var ch = chars[idx];
-        if(ch !== 46 && ch !== 44 && ch !== 39 && ch !== 96) continue;
-        var kind = ribbonKind((col + 0.5 - g.fx) / g.rx * 0.88, yw);
-        if(kind < 0) continue;
-        var pat = ribbonPattern(row, col, kind);
-        chars[idx] = pat[0];
-        colors[idx] = pat[1];
-      }
-    }
-  }
+  /* (there is no ribbon guarantee any more: the band, bow and
+     tails are the SVG overlay pinned over the canvas, so no
+     ribbon cells are stamped into the grid — see .ribbon-overlay) */
   /* final crown repair, run AFTER the falling hearts and petals
      are plotted: those particles are drawn at z = 1e6, in front of
      everything, so a petal speck or a heart landing on the crown
@@ -1371,17 +1187,9 @@
     drawPoints(scene.pts);
     drawPoints(dynPool, dynamicPoints(t, scene.K));
 
-    /* the bow, drawn facing the viewer on the front of the cone.
-       The cone is round, so the bow stays pinned to its front while
-       the bouquet spins behind it: rendered with the spin rotation
-       switched off, so it can never rotate to the back and vanish
-       the way it did when it was part of the spinning scene. */
-    if(scene.bowPts && scene.bowPts.length){
-      var saveCa = cam.ca, saveSa = cam.sa;
-      cam.ca = 1; cam.sa = 0;
-      drawPoints(scene.bowPts);
-      cam.ca = saveCa; cam.sa = saveSa;
-    }
+    /* (no bow is drawn here — the bow is part of the SVG ribbon
+       overlay pinned over the canvas, so it stays facing the viewer
+       on the front of the cone while the bouquet spins behind it) */
 
     /* baby's breath, sparkles and fireflies are drawn now, BEFORE
        the silhouette pass, so any of them the spin swings past the
@@ -1420,7 +1228,7 @@
        dome's edge stays clean and round at every spin angle and
        no sparse trail can stand above the dense flowers */
     enforceSilhouette();
-    if(t > 1.25){ guaranteeDome(); guaranteeCone(); guaranteeRibbon(); }
+    if(t > 1.25){ guaranteeDome(); guaranteeCone(); }
 
     /* falling hearts and drifting petals, drawn in screen space
        (z forced to the front) so they travel visibly down across the
@@ -1444,7 +1252,7 @@
        so the crown is repaired after them, and the sky above the
        dome is cleaned LAST of all: only sky stars may remain over
        the dome's span in the rows above its top edge */
-    if(t > 1.25){ repairCrown(); repairRibbon(); }
+    if(t > 1.25){ repairCrown(); }
     cleanSky();
 
     paint();
@@ -1691,6 +1499,30 @@
     zbuf = new Float32Array(cols * rows);
     var K = Math.round(clamp(clamp(scale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
+    /* the ribbon overlay's anchor: the dome-cone junction (world
+       point (0, BY, 0), which sits on the spin axis, so its
+       projection never moves while the bouquet spins) projected
+       with this fit's own grid, in CSS pixels from the canvas's
+       top-left corner, plus the projected half-widths of the
+       ribbon band (the cone's radius at BY, a touch wider, the way
+       a wrapped ribbon overlaps the paper) and of the bow's loops.
+       Recomputed on every fit — resize, detail change, fullscreen —
+       and handed to the overlay's positioning script, which runs
+       right after this engine. */
+    (function(){
+      var ctA = Math.cos(TILT), stA = Math.sin(TILT);
+      var ypA = BY - PIVOT_Y;
+      var ytA = ypA * ctA, ztA = ypA * stA;
+      var fA = CAM_DIST / (CAM_DIST - ztA);
+      var rowA = (2 + (1.30 - PIVOT_Y) * scale) - ytA * fA * scale;
+      window.__ribbonAnchor = {
+        x: cssW / 2,
+        y: rowA * cellH,
+        bandHalf: (coneR(BY) + 0.055) * fA * scale * 2 * cellW,
+        loopHalf: 0.46 * fA * scale * 2 * cellW
+      };
+      if(window.__positionRibbon) window.__positionRibbon();
+    })();
     if(!fsFb) lastNormalFit = { s: s, w: w };
     lastFitSig = fitSig(fsFb);
     /* assigning the canvas size above cleared everything that was
@@ -1895,6 +1727,61 @@
       else if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
     });
   }
+})();
+/* --- Ribbon overlay positioning ---
+       The ribbon band and bow are an SVG overlay over the canvas
+       (see .ribbon-overlay), pinned to the dome-cone junction. The
+       bouquet engine projects that junction on every fit and stores
+       it in window.__ribbonAnchor (CSS pixels from the canvas's
+       top-left, with the projected half-widths of the band and of
+       the bow's loops); this script turns the anchor into the
+       overlay's pixel size and position, from the canvas's own box
+       (its offset within the wrap plus the anchor). It re-runs on
+       resize, on any canvas/wrap size change (a ResizeObserver —
+       which is also what fires on detail changes and fullscreen
+       refits, since both resize the canvas), on fullscreenchange,
+       and on a slow timer as a backstop, so the band stays on the
+       junction at every viewport and detail level, spinning or
+       paused. The overlay has pointer-events:none, so it never
+       blocks a tap on the bouquet. --- */
+(function(){
+  var overlay = document.getElementById('ribbonOverlay');
+  var canvas = document.getElementById('bouquetCanvas');
+  if(!overlay || !canvas) return;
+  /* the SVG's own geometry (viewBox 340x230): the band's centre
+     sits at y = 135 and the bow's loops span x = 28..312, so the
+     box is scaled from the projected loop half-width and placed
+     with the band's centre exactly on the projected junction */
+  var LOOP_SPAN = 284, VB_W = 340, VB_H = 230, BAND_CY = 135;
+  var lastKey = '';
+  function positionRibbon(){
+    var a = window.__ribbonAnchor;
+    if(!a || !a.loopHalf) return;
+    var w = a.loopHalf * 2 * (VB_W / LOOP_SPAN);
+    var h = w * (VB_H / VB_W);
+    var left = canvas.offsetLeft + a.x - w / 2;
+    var top = canvas.offsetTop + a.y - h * (BAND_CY / VB_H);
+    var key = Math.round(w * 2) + '|' + Math.round(left * 2) + '|' + Math.round(top * 2);
+    if(key === lastKey) return;
+    lastKey = key;
+    overlay.style.width = w.toFixed(1) + 'px';
+    overlay.style.height = h.toFixed(1) + 'px';
+    overlay.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)';
+  }
+  window.__positionRibbon = positionRibbon;
+  positionRibbon();
+  window.addEventListener('resize', positionRibbon, {passive:true});
+  window.addEventListener('orientationchange', function(){ setTimeout(positionRibbon, 120); }, {passive:true});
+  if(window.ResizeObserver){
+    var ro = new ResizeObserver(function(){ positionRibbon(); });
+    ro.observe(canvas);
+    if(canvas.parentElement) ro.observe(canvas.parentElement);
+  }
+  document.addEventListener('fullscreenchange', function(){
+    setTimeout(positionRibbon, 60);
+    setTimeout(positionRibbon, 400);
+  });
+  setInterval(positionRibbon, 600);
 })();
 /* --- Control bar: detail / snow / replay / fullscreen ---
        This block sits FIRST among the page's helper scripts, right
