@@ -842,34 +842,36 @@
   }
 
   /* ================= dome silhouette enforcement =================
-     The dome's outline is enforced in SCREEN space, after every
-     bouquet part is drawn and before anything else is painted.
-     domeGeom gives the dome's ellipse on screen (centre + radii);
-     it is the same at every spin angle because the spin is around
-     the vertical axis. Two passes keep the outline clean:
-       - enforceSilhouette ERASES every bouquet cell outside that
-         ellipse (and, below the centre, outside the wrap cone's
-         trapezoid): lavender tips, eucalyptus and leaf points,
-         edge-on flower discs, baby's breath, sparkles — whatever
-         the spin swings past the dome's edge is clipped.
-       - fillDome then FILLS every empty cell inside the ellipse
-         (once the bloom has finished) with a neighbouring flower's
-         character and colour, spreading from all four neighbours
-         over repeated passes until the interior is solid. This is
-         the pass that actually killed the streaks: the old ellipse
-         (radius 0.92) was much larger than the flower dome at the
-         top, so the cap rows held only a lavender sprig and one
-         small flower — thin dotted trails standing ABOVE the dense
-         dome, inside the ellipse where no erase could reach them.
-         The ellipse is tighter now (0.88) and the cap is filled
-         solid, so the top of the dome is the ellipse's own round
-         arc, with no trails above the dense flowers, ever.
-     Background stars (z far below zero) are exempt: they are sky,
-     not bouquet. A third pass, cleanSky, runs at the very end of
-     the frame (after the falling hearts and petals are plotted)
-     and erases anything that is not a sky star or a falling heart
-     from the rows above the dome's top edge. */
-  function domeGeom(){
+     The dome's outline is guaranteed BY CONSTRUCTION, not filtered
+     out of the 3D scatter afterwards:
+       1. paintDomeBase (below) lays a SOLID silhouette first, every
+          frame after the bloom: every cell inside the dome ellipse
+          is filled with a dense flower character and colour from a
+          deterministic per-cell pattern, at a z below every real
+          scene point. The top edge of that fill IS the ellipse's
+          arc, so the crown is one solid rounded arc at HD, 4K and
+          8K alike.
+       2. The 3D scene is drawn over the base — real points always
+          win the z-test against it, so the bouquet keeps its real
+          texture, and the flowers rotate INSIDE the silhouette.
+       3. enforceSilhouette then ERASES every bouquet cell outside
+          that ellipse (and, below the centre, outside the wrap
+          cone's trapezoid): lavender tips, eucalyptus and leaf
+          points, edge-on flower discs, baby's breath, sparkles —
+          whatever the spin swings past the dome's edge is clipped.
+       4. guaranteeDome re-checks every cell inside the ellipse and
+          rewrites any cell the scatter left empty, showing a sky
+          star, or carrying a faint glyph from the same pattern, so
+          no gap, dotted row or '=' streak can survive in the dome.
+     The ellipse is the projection of the dome's centre, which sits
+     on the spin axis, so the silhouette is identical at every spin
+     angle: no flat sides, no flat bottom, no lopsided outline.
+     Background stars (z far below zero) are exempt from the erase:
+     they are sky, not bouquet. A final pass, cleanSky, runs at the
+     very end of the frame (after the falling hearts and petals are
+     plotted) and erases anything that is not a sky star or a
+     falling heart from the rows above the dome's top edge. */
+    function domeGeom(){
     var xrC = CEN[0] * cam.ca - CEN[2] * cam.sa;
     var zrC = CEN[0] * cam.sa + CEN[2] * cam.ca;
     var ypC = CEN[1] - PIVOT_Y;
@@ -904,114 +906,90 @@
       }
     }
   }
-  /* solid-fill the dome's interior: repeated sweeps (alternating
-     direction so the fill spreads from every side) copy a solid
-     flower character + colour from any filled neighbour into each
-     empty cell inside the ellipse, down to just below the dome's
-     centre where the wrap cone takes over. Runs only once the
-     bloom has finished (the caller gates on t), and stops as soon
-     as a sweep fills nothing.
-     TWO fixes over the earlier version, both aimed at the crown:
-       1. The fill region is the WHOLE ellipse (0.99), top rows
-          included. The old 0.95 limit could never fill the crown:
-          in the top rows dyN alone is already past -0.97, so
-          dyN*dyN exceeded 0.95 for every column and the entire
-          top arc was excluded; the rows below it filled only in
-          the middle. The dome's own sparse top rows — a scatter
-          of %, # and + with dotted lavender stacks among them —
-          were inside the ellipse the whole time, which is why
-          erasing the sky above the dome never touched them.
-       2. A solidify pass runs first over the dome's upper half:
-          bouquet cells there often carry the faintest shade
-          characters ('.', ':', ';', '-', '=' and the petal specks)
-          because the top discs are seen almost edge-on and dim,
-          so even a gap-free row reads as dotted scatter. Those
-          cells are rewritten as solid flower characters ('%' or
-          '*') in the SAME colour, so the cap reads as packed
-          flowers and the top edge is one solid rounded arc. */
-  function fillDome(){
+  /* ================= the dome silhouette, by construction =================
+     DOME_PALS / domePattern: a deterministic per-cell flower
+     texture — solid glyphs only ('%', '*', '#', '+', '@'; never
+     '.', ':', '-', '=' or the petal specks, whose faintness is
+     exactly what read as dotted scatter on the crown), each cell
+     coloured from a real flower palette at a healthy brightness.
+     The same (row, col) always yields the same glyph and colour,
+     so the fill is stable from frame to frame — no shimmer.
+     inDomeFill is the fill region: the whole ellipse down to just
+     past its equator; below that a narrowing central corridor is
+     left to the wrap cone and the stems, so the dome never grows
+     a flower-texture bulb over the wrap. */
+  var DOME_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK, ROSE_LAV, ASTER, SUN_PETAL, TULIP_PINK];
+  function domePattern(row, col){
+    var h = Math.imul(row + 101, 374761393) + Math.imul(col + 57, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    var u = (h >>> 0) / 4294967296;
+    var u2 = ((h >>> 8) & 1023) / 1024;
+    var u3 = ((h >>> 20) & 255) / 256;
+    var ch = u < 0.42 ? 37 : (u < 0.66 ? 42 : (u < 0.82 ? 35 : (u < 0.93 ? 43 : 64)));
+    var pal = DOME_PALS[Math.floor(u2 * DOME_PALS.length) % DOME_PALS.length];
+    return [ch, palAt(0.50 + 0.44 * u3, pal)];
+  }
+  function inDomeFill(dxN, dyN){
+    if(dxN * dxN + dyN * dyN > 0.995) return false;
+    if(dyN > 0.38){
+      var corridor = 0.36 * (1 - (dyN - 0.38) / 0.62);
+      if(corridor < 0.06) corridor = 0.06;
+      if(Math.abs(dxN) < corridor) return false;
+    }
+    return true;
+  }
+  /* step 1: the solid silhouette, painted before anything else in
+     the bouquet. Its z (-5) sits above the sky stars (-80) and
+     below every real scene point (zt is within about +/-1.2), so
+     the whole 3D scene draws over it and only the cells the
+     scatter cannot reach keep the pattern — above all the crown
+     rows, where the flower discs curve away from the silhouette
+     and used to leave a sparse dotted arc. */
+  function paintDomeBase(){
     var g = domeGeom();
-    var row, col, idx, dyN, dxN, ch0;
-    for(row = 0; row < rows; row++){
-      dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN < -1.0 || dyN > -0.10) continue;
-      for(col = 0; col < cols; col++){
-        idx = row * cols + col;
-        ch0 = chars[idx];
-        if(ch0 === 32 || zbuf[idx] < -10) continue;
-        dxN = (col + 0.5 - g.fx) / g.rx;
-        if(dxN * dxN + dyN * dyN > 1.0) continue;
-        if(ch0 === 46 || ch0 === 58 || ch0 === 59 || ch0 === 45 || ch0 === 61 ||
-           ch0 === 44 || ch0 === 39 || ch0 === 96 || ch0 === 183){
-          chars[idx] = ((row * 7 + col * 13) % 3 === 0) ? 42 : 37; /* '*' or '%' */
-        }
+    var r0 = Math.max(0, Math.floor(g.fy - g.ry) - 1), r1 = Math.min(rows, Math.ceil(g.fy + g.ry) + 1);
+    var c0 = Math.max(0, Math.floor(g.fx - g.rx) - 1), c1 = Math.min(cols, Math.ceil(g.fx + g.rx) + 1);
+    for(var row = r0; row < r1; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      for(var col = c0; col < c1; col++){
+        var dxN = (col + 0.5 - g.fx) / g.rx;
+        if(!inDomeFill(dxN, dyN)) continue;
+        var idx = row * cols + col;
+        var pat = domePattern(row, col);
+        chars[idx] = pat[0];
+        colors[idx] = pat[1];
+        zbuf[idx] = -5;
       }
     }
-    for(var pass = 0; pass < 30; pass++){
-      var changed = false;
-      var rev = (pass % 2) === 1;
-      for(var ri = 0; ri < rows; ri++){
-        row = rev ? rows - 1 - ri : ri;
-        dyN = (row + 0.5 - g.fy) / g.ry;
-        if(dyN < -1.0 || dyN > 0.30) continue;
-        for(var ci = 0; ci < cols; ci++){
-          col = rev ? cols - 1 - ci : ci;
-          idx = row * cols + col;
-          /* fillable: an empty cell, or a sky star (z far below
-             zero) showing through the dome — a flower belongs
-             there, not a star */
-          if(chars[idx] !== 32 && zbuf[idx] > -10) continue;
-          dxN = (col + 0.5 - g.fx) / g.rx;
-          if(dxN * dxN + dyN * dyN > 0.99) continue;
-          var nb = -1;
-          if(col > 0 && chars[idx - 1] !== 32 && zbuf[idx - 1] > -10) nb = idx - 1;
-          else if(col < cols - 1 && chars[idx + 1] !== 32 && zbuf[idx + 1] > -10) nb = idx + 1;
-          else if(row > 0 && chars[idx - cols] !== 32 && zbuf[idx - cols] > -10) nb = idx - cols;
-          else if(row < rows - 1 && chars[idx + cols] !== 32 && zbuf[idx + cols] > -10) nb = idx + cols;
-          if(nb < 0) continue;
-          var nch = chars[nb];
-          /* the fill itself is solid too: a faint neighbour's
-             character is upgraded to '%' (its colour is kept), so
-             a filled cell never reads as another faint dot */
-          chars[idx] = (nch === 43 || nch === 42 || nch === 37 || nch === 64 || nch === 35) ? nch : 37;
-          colors[idx] = colors[nb];
-          zbuf[idx] = zbuf[nb];
-          changed = true;
-        }
-      }
-      if(!changed) break;
-    }
-    /* crown band guarantee: the neighbour fill above can only
-       spread from a solid neighbour, so a crown cell ringed by
-       sky stars (z far below zero — never counted as neighbours)
-       could stay empty forever, leaving a pinhole in the top
-       arc. This last pass walks the dome's top band (down to
-       dyN -0.45) and fills EVERY remaining non-solid cell inside
-       the ellipse from the nearest solid cell in the same column
-       below it — the column under a crown cell is dense dome, so
-       a source is always a few cells away — keeping that cell's
-       colour and a solid flower character. After this pass the
-       top of the dome is the ellipse's own arc, solid across. */
-    for(row = 0; row < rows; row++){
-      dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN < -1.0 || dyN > -0.45) continue;
-      for(col = 0; col < cols; col++){
-        idx = row * cols + col;
-        dxN = (col + 0.5 - g.fx) / g.rx;
-        if(dxN * dxN + dyN * dyN > 0.995) continue;
-        ch0 = chars[idx];
-        if(ch0 !== 32 && zbuf[idx] > -10 &&
-           (ch0 === 37 || ch0 === 42 || ch0 === 64 || ch0 === 35 || ch0 === 43 || ch0 === 111)) continue;
-        var src = -1;
-        for(var down = 1; down < rows - row && down <= 14; down++){
-          var cand = idx + down * cols;
-          if(chars[cand] !== 32 && zbuf[cand] > -10){ src = cand; break; }
-        }
-        if(src < 0) continue;
-        var sch = chars[src];
-        chars[idx] = (sch === 42 || sch === 64 || sch === 35 || sch === 43) ? sch : 37;
-        colors[idx] = colors[src];
-        zbuf[idx] = zbuf[src];
+  }
+  /* step 4: the guarantee. Every cell in the fill region must end
+     the frame as a solid flower cell: a real solid bouquet glyph
+     stays exactly as drawn; a faint glyph ('.', ':', ';', '-',
+     '=', ',', quotes, specks — the characters that made even a
+     gap-free row read as dotted scatter, and whose horizontal
+     runs were the '=====' streaks) is upgraded to a solid glyph
+     in its OWN colour; an empty cell or a sky star showing
+     through takes the pattern's glyph and colour. After this
+     pass the dome's top edge is the ellipse's own arc, solid
+     across, at every spin angle. */
+  function guaranteeDome(){
+    var g = domeGeom();
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      if(dyN < -1.02 || dyN > 1.0) continue;
+      for(var col = 0; col < cols; col++){
+        var dxN = (col + 0.5 - g.fx) / g.rx;
+        if(!inDomeFill(dxN, dyN)) continue;
+        var idx = row * cols + col;
+        var ch = chars[idx];
+        var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
+                     ch === 44 || ch === 39 || ch === 96 || ch === 183);
+        if(ch !== 32 && zbuf[idx] > -10 && !faint) continue;
+        var pat = domePattern(row, col);
+        chars[idx] = pat[0];
+        if(ch === 32 || zbuf[idx] <= -10) colors[idx] = pat[1];
+        if(zbuf[idx] <= -10) zbuf[idx] = -5;
       }
     }
   }
@@ -1033,15 +1011,6 @@
       }
     }
   }
-
-  /* ================= "loveu" =================
-     The word is NOT drawn on this canvas any more: two canvas
-     versions of it (flower characters first, then solid block
-     glyphs drawn last) both dissolved into the bouquet's dotted
-     texture at phone size on the live page. It is HTML text now
-     (.love-word over the canvas, each letter in a flower colour),
-     which cannot be covered, dimmed or thinned by anything the
-     renderer does. */
 
   /* falling hearts and drifting petals (screen space, like the
      program). Each one is a pure function of the wall-clock scene
@@ -1073,6 +1042,11 @@
       else if(tw > 0.5) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 247);
       else if(tw > 0.0) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 240);
     }
+    /* the dome silhouette, by construction: a solid patterned
+       fill inside the dome ellipse goes down FIRST (once the
+       bloom has finished), and the whole 3D scene is drawn
+       over it, clipped to the same ellipse below */
+    if(t > 1.5) paintDomeBase();
     drawCore();
     for(i=0;i<scene.flowers.length;i++){
       var fl = scene.flowers[i];
@@ -1131,7 +1105,7 @@
        dome's edge stays clean and round at every spin angle and
        no sparse trail can stand above the dense flowers */
     enforceSilhouette(t);
-    if(t > 1.5) fillDome();
+    if(t > 1.5) guaranteeDome();
 
     /* falling hearts and drifting petals, drawn in screen space
        (z forced to the front) so they travel visibly down across the
@@ -1191,7 +1165,9 @@
         var start = c;
         var s = '';
         while(c < cols && chars[baseI + c] !== 32 && colors[baseI + c] === colr){
-          s += String.fromCharCode(chars[baseI + c]);
+          var chc = chars[baseI + c];
+          if(chc === 61) chc = 43; /* '=' -> '+': no horizontal streak glyphs */
+          s += String.fromCharCode(chc);
           c++;
         }
         ctx.fillStyle = RGB[colr] || '#ffffff';
@@ -1265,7 +1241,7 @@
      the bouquet reads denser and sharper. Cell counts stay modest
      on a phone because the grid follows the canvas width. */
   var DETAIL_LEVELS = [
-    { div: 8.8, maxCols: 96,  kBoost: 1.0  },
+    { div: 7.6, maxCols: 110, kBoost: 1.0  },
     { div: 6.4, maxCols: 132, kBoost: 1.35 },
     { div: 4.9, maxCols: 176, kBoost: 1.7  }
   ];
@@ -1400,6 +1376,16 @@
     if(!scene || scene.K !== K) scene = buildScene(K);
     if(!fsFb) lastNormalFit = { s: s, w: w };
     lastFitSig = fitSig(fsFb);
+    /* assigning the canvas size above cleared everything that was
+       painted on it. Repaint SYNCHRONOUSLY, right here, whenever
+       the loop is already running: a refit whose repaint waits
+       for the next animation frame leaves a blank stage whenever
+       frames deliver late — after a rotation, a fullscreen change,
+       or a capture-style viewport resize, the bouquet could sit
+       empty until some later event happened to repaint it. */
+    if(started && startAt !== null && scene && !reduceMotion){
+      try{ renderFrame((performance.now() - startAt) / 1000, currentAng(performance.now())); }catch(e){}
+    }
   }
   /* never let an early sizing hiccup kill the whole engine: if this
      first fit fails, __startScene is still defined below and the run
