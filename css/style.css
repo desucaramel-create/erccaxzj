@@ -95,11 +95,15 @@
        as an SVG overlay pinned over the canvas at the dome-cone
        junction (world Y = BY), NOT painted into the character grid —
        the grid's ribbon kept washing out into the cone's pink paper
-       at every detail level. The overlay is positioned from the
-       canvas's own box by the script at the end of the bouquet
-       engine (window.__positionRibbon): its size and position are
-       set in pixels from the engine's projected junction anchor, and
-       re-set on resize, on detail change and on fullscreen change.
+       at every detail level. The overlay is positioned by the
+       script after the bouquet engine (window.__positionRibbon):
+       its size and position are set in pixels from the engine's
+       projected junction anchor, MEASURED against the canvas's
+       actual on-screen box (getBoundingClientRect) rather than
+       any assumed layout origin, and re-set on resize, on detail
+       change and on fullscreen change. The overlay lives inside
+       the bouquet stage, inside the element that goes fullscreen,
+       so it stays on the bouquet in fullscreen too.
        pointer-events:none, so taps pass straight through to the
        canvas and tap-to-pause keeps working. ============ */
   .ribbon-overlay{position:absolute;left:0;top:0;z-index:3;pointer-events:none;
