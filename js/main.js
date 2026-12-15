@@ -188,13 +188,6 @@
       pts.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal,
                 tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
     }
-    /* the ribbon and bow are NOT part of the character scene any
-       more: they are an SVG overlay pinned over the canvas at the
-       dome-cone junction (see .ribbon-overlay and the positioning
-       script after this engine). The canvas ribbon — band, bow,
-       tails, and the grid stamp that guaranteed them — kept washing
-       out into the cone's pink paper at every detail level, so
-       nothing ribbon-shaped is collected or drawn here at all. */
     var twoPi = 2 * Math.PI;
     var i, j, k;
 
@@ -444,9 +437,6 @@
     collar(0.24, 0.45, 0.34, 0.66, 18, 120, TISSUE, 0.07, 0.07, 0.4);
     collar(0.24, 0.56, 0.32, 0.50, 14, 100, TISSUE_LAV, 0.06, 0.06, 2.0);
 
-    /* (no ribbon band or bow points here — the ribbon is the SVG
-       overlay now; see the note where bowPts used to be collected) */
-
     /* cut stem ends fanning out below the wrap, and the twine rings */
     for(i=0;i<9;i++){
       var aS = i / 9 * twoPi + rnd.uniform(-0.2, 0.2);
@@ -497,8 +487,7 @@
   }
 
   /* ================= dynamic_points: the little tag swinging on
-       its string (the ribbon tails that used to sway here are part
-       of the SVG ribbon overlay now, not the character scene) === */
+       its string === */
   /* the dynamic points are rebuilt every frame; they write into a
      reused object pool instead of allocating hundreds of fresh
      objects per frame, which was a steady source of GC jank on
@@ -915,9 +904,7 @@
      from just below the dome's equator to just past its tip.
      paintConeBase lays a paper-pattern base here and
      guaranteeCone re-fills any gap, so the cone is solid in the
-     settled state every frame, not only mid-bloom. (The ribbon
-     band and bow over its front are the SVG overlay, not scene
-     points, so they never pass through this fill.) */
+     settled state every frame, not only mid-bloom. */
   function inConeFill(dxN, dyN){
     var yw = CEN[1] - 0.88 * dyN;
     if(yw > 0.10 || yw < Y0 - 0.02) return false;
@@ -1076,9 +1063,6 @@
       }
     }
   }
-  /* (there is no ribbon guarantee any more: the band, bow and
-     tails are the SVG overlay pinned over the canvas, so no
-     ribbon cells are stamped into the grid — see .ribbon-overlay) */
   /* final crown repair, run AFTER the falling hearts and petals
      are plotted: those particles are drawn at z = 1e6, in front of
      everything, so a petal speck or a heart landing on the crown
@@ -1186,10 +1170,6 @@
     }
     drawPoints(scene.pts);
     drawPoints(dynPool, dynamicPoints(t, scene.K));
-
-    /* (no bow is drawn here — the bow is part of the SVG ribbon
-       overlay pinned over the canvas, so it stays facing the viewer
-       on the front of the cone while the bouquet spins behind it) */
 
     /* baby's breath, sparkles and fireflies are drawn now, BEFORE
        the silhouette pass, so any of them the spin swings past the
@@ -1499,39 +1479,6 @@
     zbuf = new Float32Array(cols * rows);
     var K = Math.round(clamp(clamp(scale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
-    /* the ribbon overlay's anchor: the dome-cone junction (world
-       point (0, BY, 0), which sits on the spin axis, so its
-       projection never moves while the bouquet spins) projected
-       with this fit's own grid, in CSS pixels from the canvas's
-       top-left corner, plus the projected half-widths of the
-       ribbon band (the cone's radius at BY, a touch wider, the way
-       a wrapped ribbon overlaps the paper) and of the bow's loops.
-       Recomputed on every fit — resize, detail change, fullscreen —
-       and handed to the overlay's positioning script, which runs
-       right after this engine. */
-    (function(){
-      var ctA = Math.cos(TILT), stA = Math.sin(TILT);
-      var ypA = BY - PIVOT_Y;
-      var ytA = ypA * ctA, ztA = ypA * stA;
-      var fA = CAM_DIST / (CAM_DIST - ztA);
-      var rowA = (2 + (1.30 - PIVOT_Y) * scale) - ytA * fA * scale;
-      window.__ribbonAnchor = {
-        x: cssW / 2,
-        y: rowA * cellH,
-        bandHalf: (coneR(BY) + 0.055) * fA * scale * 2 * cellW,
-        loopHalf: 0.46 * fA * scale * 2 * cellW,
-        /* the canvas CSS size this anchor was projected for: the
-           positioning script scales the anchor by the ratio of the
-           canvas's ACTUAL on-screen box to this size, so the bow
-           tracks the canvas as rendered even while a refit is
-           still catching up with a layout change (a fullscreen
-           toggle above all) and CSS is stretching the old grid
-           across a new box */
-        cw: cssW,
-        ch: cssH
-      };
-      if(window.__positionRibbon) window.__positionRibbon();
-    })();
     if(!fsFb) lastNormalFit = { s: s, w: w };
     lastFitSig = fitSig(fsFb);
     /* assigning the canvas size above cleared everything that was
@@ -1736,132 +1683,6 @@
       else if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
     });
   }
-})();
-/* --- Ribbon overlay positioning ---
-       The ribbon band and bow are an SVG overlay over the canvas
-       (see .ribbon-overlay), pinned to the dome-cone junction. The
-       bouquet engine projects that junction on every fit and stores
-       it in window.__ribbonAnchor (CSS pixels from the canvas's
-       top-left, with the projected half-widths of the band and of
-       the bow's loops, and the canvas CSS size they belong to).
-       This script turns the anchor into the overlay's pixel size
-       and position MEASURED FROM THE CANVAS'S ACTUAL ON-SCREEN BOX:
-       both boxes come from getBoundingClientRect() in the live
-       page — the canvas's rect minus the overlay's offsetParent
-       rect (the origin the overlay's transform is placed from) —
-       and the anchor is scaled by the ratio of the rendered box
-       to the size it was projected for. No layout offset
-       (offsetLeft/offsetTop) and no assumed origin is trusted:
-       those are exactly what drifted in the live page, where the
-       bow rendered up at the dome's top-left instead of on the
-       junction, because the offsets the old code added up did not
-       describe the box the canvas was actually painted into.
-       Rect differences are scroll-independent, and they describe
-       the fullscreen layout just as directly as the normal one,
-       so the same math holds in real fullscreen (the overlay
-       lives inside the stage, which is inside the document
-       element that goes fullscreen) and in the in-page fallback
-       (where the stage is fixed across the viewport).
-       It re-runs on every engine fit (the engine calls
-       window.__positionRibbon), on resize, on any canvas/wrap
-       size change (a ResizeObserver — which is also what fires
-       on detail changes and fullscreen refits, since both resize
-       the canvas), on fullscreenchange (immediately, on the next
-       frame, and as the transition settles), when the webfont
-       arrives (a font swap refits the grid), and on a slow timer
-       as a backstop, so the band stays on the junction at every
-       viewport and detail level, spinning or paused. The overlay
-       has pointer-events:none, so it never blocks a tap on the
-       bouquet. --- */
-(function(){
-  var overlay = document.getElementById('ribbonOverlay');
-  var canvas = document.getElementById('bouquetCanvas');
-  if(!overlay || !canvas) return;
-  /* the SVG's own geometry (viewBox 340x230): the band's centre
-     sits at y = 135 and the bow's loops span x = 28..312, so the
-     box is scaled from the projected loop half-width and placed
-     with the band's centre exactly on the projected junction */
-  var LOOP_SPAN = 284, VB_W = 340, VB_H = 230, BAND_CY = 135;
-  /* the projected anchor (world Y = BY, the tag's neck point on
-     the cone) sits BELOW the dome-cone junction in the rendered
-     bouquet: measured on the live page, the band landed about
-     65-105 px under the junction line (the dome's bottom edge,
-     where its wide flower mass tucks in to meet the cone), over
-     the upper cone instead of on the junction. Lifting the whole
-     overlay by this fraction of the canvas's rendered height
-     puts the band and knot exactly on that junction line, with
-     the loops overlapping the dome's bottom edge above the band.
-     A fraction of the canvas height — never a fixed pixel count —
-     so the same lift holds at every viewport and detail level:
-     the anchor, the junction and the canvas height all scale
-     together. */
-  var JUNCTION_LIFT = 0.123;
-  var lastKey = '';
-  function positionRibbon(){
-    var a = window.__ribbonAnchor;
-    if(!a || !a.loopHalf) return;
-    var parent = overlay.offsetParent;
-    if(!parent) return;
-    /* the canvas's actual on-screen box, and the origin this
-       overlay's transform is measured from (its offsetParent's
-       padding box), both read live from the rendered page */
-    var cr = canvas.getBoundingClientRect();
-    if(!cr.width || !cr.height) return;
-    var pr = parent.getBoundingClientRect();
-    var originX = pr.left + (parent.clientLeft || 0);
-    var originY = pr.top + (parent.clientTop || 0);
-    /* the anchor was projected for the canvas size stored with
-       it; scale it onto the box the canvas is really shown in,
-       so a grid CSS is still stretching toward a refit (the
-       fullscreen toggle, above all) carries the bow with it
-       instead of leaving the bow behind at the old size */
-    var sx = a.cw ? cr.width / a.cw : 1;
-    var sy = a.ch ? cr.height / a.ch : sx;
-    var w = a.loopHalf * sx * 2 * (VB_W / LOOP_SPAN);
-    var h = w * (VB_H / VB_W);
-    var left = (cr.left - originX) + a.x * sx - w / 2;
-    var top = (cr.top - originY) + a.y * sy - h * (BAND_CY / VB_H) - JUNCTION_LIFT * cr.height;
-    var key = Math.round(w * 2) + '|' + Math.round(left * 2) + '|' + Math.round(top * 2);
-    if(key === lastKey) return;
-    lastKey = key;
-    overlay.style.width = w.toFixed(1) + 'px';
-    overlay.style.height = h.toFixed(1) + 'px';
-    overlay.style.transform = 'translate(' + left.toFixed(1) + 'px,' + top.toFixed(1) + 'px)';
-  }
-  window.__positionRibbon = positionRibbon;
-  positionRibbon();
-  window.addEventListener('resize', positionRibbon, {passive:true});
-  window.addEventListener('orientationchange', function(){ setTimeout(positionRibbon, 120); }, {passive:true});
-  if(window.ResizeObserver){
-    var ro = new ResizeObserver(function(){ positionRibbon(); });
-    ro.observe(canvas);
-    if(canvas.parentElement) ro.observe(canvas.parentElement);
-  }
-  /* fullscreen, in either mode: re-place the bow the moment the
-     change lands, on the next painted frame, and again as the
-     transition and the engine's refits settle — the canvas's box
-     is re-measured live each time, so the bow follows it into
-     fullscreen and back out instead of vanishing with the layout
-     it was placed for */
-  function onFsChange(){
-    positionRibbon();
-    if(window.requestAnimationFrame) requestAnimationFrame(positionRibbon);
-    setTimeout(positionRibbon, 60);
-    setTimeout(positionRibbon, 200);
-    setTimeout(positionRibbon, 500);
-  }
-  document.addEventListener('fullscreenchange', onFsChange);
-  document.addEventListener('webkitfullscreenchange', onFsChange);
-  document.addEventListener('mozfullscreenchange', onFsChange);
-  document.addEventListener('MSFullscreenChange', onFsChange);
-  /* the fs-fallback class flips without any fullscreen event:
-     watch it too, so the fallback's fixed stage gets the same
-     re-placement the moment it engages or releases */
-  if(window.MutationObserver){
-    new MutationObserver(onFsChange).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
-  }
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ positionRibbon(); });
-  setInterval(positionRibbon, 600);
 })();
 /* --- Control bar: detail / snow / replay / fullscreen ---
        This block sits FIRST among the page's helper scripts, right
