@@ -25,13 +25,9 @@
   var hintEl = document.getElementById('spinHint');
   if(!canvas || !stage) return;
   var ctx = canvas.getContext('2d');
-  /* Deliberately NOT read from matchMedia: this page's motion — spin,
-     bloom, typing, falling hearts, drifting petals, fireflies — must
-     run even when the browser reports prefers-reduced-motion. When
-     this flag followed that setting, every browser reporting it got
-     exactly one painted frame and a pre-printed message: the loop
-     never started, so nothing ever moved. It stays false, always. */
-  var reduceMotion = false;
+  /* This page's motion — spin, bloom, typing, falling hearts,
+     drifting petals, fireflies — always runs: nothing here reads
+     prefers-reduced-motion (see the note in the stylesheet). */
 
   /* ---------- xterm 256-colour palette -> css rgb ---------- */
   var RGB = [];
@@ -73,7 +69,7 @@
   var HEART_CH = '♥';
   var SHADE = '.:-=+*%@', PETAL_SHADE = '.:+*#%', CORE_SHADE = '.:-=+*';
   var PETAL_CHARS = [',', "'", '`', '.'];
-  var PIVOT_Y = 0.22, TOP_Y = 1.06, INV_2PI = 1 / (2 * Math.PI), AMBIENT = 0.34;
+  var PIVOT_Y = 0.22, INV_2PI = 1 / (2 * Math.PI), AMBIENT = 0.34;
   var LX = -0.45, LY = 0.6, LZ = 0.66;
   (function(){ var n = Math.sqrt(LX*LX + LY*LY + LZ*LZ); LX /= n; LY /= n; LZ /= n; })();
   var CEN = [0, 0.14, 0], DOME = 0.68, CORE_R = 0.50, NECK = [0, -0.10, 0], STEM_CUT = 0.24;
@@ -927,7 +923,7 @@
     return { fx: cam.cx + xrC * fC * cam.sxs, fy: cam.cy - ytC * fC * scale,
              rx: 0.88 * fC * cam.sxs, ry: 0.88 * fC * scale };
   }
-  function enforceSilhouette(t){
+  function enforceSilhouette(){
     var g = domeGeom();
     for(var row = 0; row < rows; row++){
       var dyN = (row + 0.5 - g.fy) / g.ry;
@@ -960,13 +956,19 @@
      fill (inConeFill) guarantees instead, so the dome sits ON
      the wrap cone instead of swallowing it. */
   var DOME_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK, ROSE_LAV, ASTER, SUN_PETAL, TULIP_PINK];
-  function domePattern(row, col){
-    var h = Math.imul(row + 101, 374761393) + Math.imul(col + 57, 668265263);
+  /* one deterministic per-cell hash shared by every pattern
+     below: the same (row, col, seed) always yields the same
+     three unit values, so each pattern fill is stable from
+     frame to frame — no shimmer */
+  function cellHash(row, col, rSeed, cSeed){
+    var h = Math.imul(row + rSeed, 374761393) + Math.imul(col + cSeed, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     h ^= h >>> 16;
-    var u = (h >>> 0) / 4294967296;
-    var u2 = ((h >>> 8) & 1023) / 1024;
-    var u3 = ((h >>> 20) & 255) / 256;
+    return [(h >>> 0) / 4294967296, ((h >>> 8) & 1023) / 1024, ((h >>> 20) & 255) / 256];
+  }
+  function domePattern(row, col){
+    var hs = cellHash(row, col, 101, 57);
+    var u = hs[0], u2 = hs[1], u3 = hs[2];
     var ch = u < 0.42 ? 37 : (u < 0.66 ? 42 : (u < 0.82 ? 35 : (u < 0.93 ? 43 : 64)));
     var pal = DOME_PALS[Math.floor(u2 * DOME_PALS.length) % DOME_PALS.length];
     return [ch, palAt(0.50 + 0.44 * u3, pal)];
@@ -997,12 +999,8 @@
      indistinguishable from the cone's real paper points */
   var CONE_PALS = [PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_LAV, PAPER_PINK];
   function conePattern(row, col){
-    var h = Math.imul(row + 313, 374761393) + Math.imul(col + 149, 668265263);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    h ^= h >>> 16;
-    var u = (h >>> 0) / 4294967296;
-    var u2 = ((h >>> 8) & 1023) / 1024;
-    var u3 = ((h >>> 20) & 255) / 256;
+    var hs = cellHash(row, col, 313, 149);
+    var u = hs[0], u2 = hs[1], u3 = hs[2];
     var ch = u < 0.42 ? 37 : (u < 0.66 ? 42 : (u < 0.82 ? 35 : (u < 0.93 ? 43 : 64)));
     var pal = CONE_PALS[Math.floor(u2 * CONE_PALS.length) % CONE_PALS.length];
     return [ch, palAt(0.55 + 0.42 * u3, pal)];
@@ -1014,12 +1012,8 @@
      against the black sky */
   var CROWN_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK];
   function crownPattern(row, col){
-    var h = Math.imul(row + 101, 374761393) + Math.imul(col + 57, 668265263);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    h ^= h >>> 16;
-    var u = (h >>> 0) / 4294967296;
-    var u2 = ((h >>> 8) & 1023) / 1024;
-    var u3 = ((h >>> 20) & 255) / 256;
+    var hs = cellHash(row, col, 101, 57);
+    var u = hs[0], u2 = hs[1], u3 = hs[2];
     var ch = u < 0.45 ? 64 : (u < 0.75 ? 37 : (u < 0.92 ? 35 : 42));
     var pal = CROWN_PALS[Math.floor(u2 * CROWN_PALS.length) % CROWN_PALS.length];
     return [ch, palAt(0.62 + 0.36 * u3, pal)];
@@ -1170,11 +1164,8 @@
      tails at the rendered size, in the settled state every frame,
      spinning or paused. */
   function ribbonPattern(row, col, kind){
-    var h = Math.imul(row + 719, 374761393) + Math.imul(col + 271, 668265263);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    h ^= h >>> 16;
-    var u = (h >>> 0) / 4294967296;
-    var u2 = ((h >>> 8) & 1023) / 1024;
+    var hs = cellHash(row, col, 719, 271);
+    var u = hs[0], u2 = hs[1];
     /* Ribbon reds taken straight from the ribbon palette as raw
        indices — NOT palAt at paper brightness. The first stamp
        used the palette's bright end, the same light pinks and
@@ -1428,7 +1419,7 @@
        the interior solid (once the bloom has finished), so the
        dome's edge stays clean and round at every spin angle and
        no sparse trail can stand above the dense flowers */
-    enforceSilhouette(t);
+    enforceSilhouette();
     if(t > 1.25){ guaranteeDome(); guaranteeCone(); guaranteeRibbon(); }
 
     /* falling hearts and drifting petals, drawn in screen space
@@ -1477,7 +1468,6 @@
        Simulators that stub the context never saw it; every real
        browser did. Setting the same string each frame is cheap
        and makes the reset harmless. */
-    paint._fs = fs;
     ctx.font = fs;
     ctx.textBaseline = 'top';
     var yOff = (cellH - fontPx) / 2;
@@ -1710,7 +1700,7 @@
        frames deliver late — after a rotation, a fullscreen change,
        or a capture-style viewport resize, the bouquet could sit
        empty until some later event happened to repaint it. */
-    if(started && startAt !== null && scene && !reduceMotion){
+    if(started && startAt !== null && scene){
       try{ renderFrame((performance.now() - startAt) / 1000, currentAng(performance.now())); }catch(e){}
     }
   }
@@ -1814,7 +1804,6 @@
   function startLoop(){
     if(started) return;
     try{ fit(); }catch(e){}
-    if(reduceMotion){ poster(); return; }
     poster();
     started = true;
     startAt = performance.now();
@@ -1825,14 +1814,6 @@
     /* the tap that opens the page: replay the bloom and start the
        typing now — the typewriter never runs before this moment */
     startLoop();
-    if(reduceMotion){
-      if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
-      setQuote(MESSAGES[0]);
-      typeDone = true;
-      if(hintEl) hintEl.style.opacity = '0';
-      opened = true;
-      return;
-    }
     if(opened) return;
     opened = true;
     if(typedEl) typedEl.textContent = '';
@@ -1849,14 +1830,14 @@
   window.__setDetail = function(level){
     detailLevel = clamp(level | 0, 0, DETAIL_LEVELS.length - 1);
     try{ fit(); }catch(e){}
-    if(started && !reduceMotion) step(performance.now());
+    if(started) step(performance.now());
   };
   /* synchronous refit, for callers that change the layout in ways
      no resize event reports promptly (the fullscreen fallback
      class, the entry screen being removed) */
   window.__refit = function(){
     try{ fit(); }catch(e){}
-    if(started && !reduceMotion) step(performance.now());
+    if(started) step(performance.now());
   };
   window.__replayScene = function(){
     var now = performance.now();
@@ -1868,7 +1849,7 @@
     lastShown = '';
     typeStart = now; typeDone = false;
     tickType();
-    if(started && !reduceMotion) step(now);
+    if(started) step(now);
   };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
@@ -1882,7 +1863,7 @@
      (background tabs, battery saver, screenshot-style browsers)
      and paints one frame at the correct current angle. */
   setInterval(function(){
-    if(!started || reduceMotion) return;
+    if(!started) return;
     var now = performance.now();
     /* if the viewport or the fullscreen-fallback state changed
        without a fit ever landing (every refit path above rides on
@@ -1896,7 +1877,7 @@
   /* coming back to the tab: repaint at once with the current
      wall-clock angle instead of waiting for the next tick */
   document.addEventListener('visibilitychange', function(){
-    if(!document.hidden && started && !reduceMotion) step(performance.now());
+    if(!document.hidden && started) step(performance.now());
   });
   canvas.addEventListener('pointerdown', function(){ toggleSpin(); });
   canvas.addEventListener('keydown', function(e){
@@ -1910,7 +1891,7 @@
          this is what stops the bouquet drawing squished */
       measureFont();
       try{ fit(); }catch(e){}
-      if(started && !reduceMotion) step(performance.now());
+      if(started) step(performance.now());
       else if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
     });
   }
@@ -2036,7 +2017,6 @@
         if(xp && xp.then) xp.then(function(){ syncFs(); });
       }catch(e){}
     }
-    setFsLabel(false);
     setTimeout(syncFs, 80);
   }
   function toggleFs(){
@@ -2324,7 +2304,6 @@
 (function(){
   /* Always animates — the star drift does not switch off when the
      browser reports prefers-reduced-motion (see the bouquet script). */
-  var reduce = false;
   var canvas = document.getElementById('stars');
   if(!canvas) return;
   var ctx = canvas.getContext('2d');
@@ -2365,19 +2344,15 @@
     last = now;
     var t = now / 1000;
     ctx.clearRect(0, 0, W, H);
-    var par = window.__sceneParallax || {x:0, y:0};
-    var parX = par.x * 22, parY = par.y * 14;
     for(var i=0;i<stars.length;i++){
       var s = stars[i];
-      if(!reduce){
-        s.x += s.vx * dt; s.y += s.vy * dt;
-        if(s.y > H + 4){ s.y = -4; s.x = Math.random()*W; }
-        if(s.x > W + 4) s.x = -4;
-        if(s.x < -4) s.x = W + 4;
-      }
-      var dx = s.x - parX * s.d;
-      var dy = s.y - parY * s.d;
-      var tw = reduce ? .8 : .35 + .6*Math.abs(Math.sin(t*1.1 + s.p));
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      if(s.y > H + 4){ s.y = -4; s.x = Math.random()*W; }
+      if(s.x > W + 4) s.x = -4;
+      if(s.x < -4) s.x = W + 4;
+      var dx = s.x;
+      var dy = s.y;
+      var tw = .35 + .6*Math.abs(Math.sin(t*1.1 + s.p));
       ctx.globalAlpha = tw * (0.45 + s.d * 0.55);
       ctx.fillStyle = s.pink ? '#f9a8c9' : '#ffffff';
       if(s.d < 0.9){
@@ -2488,7 +2463,6 @@
   }
   window.__startAmbientMusic=start;
   window.__stopAmbientMusic=stop;
-  window.__ambientPlaying=function(){ return started&&!stopped; };
   ['pointerdown','touchstart','keydown'].forEach(function(evt){
     document.addEventListener(evt, function(){ start(); }, {passive:true});
   });
@@ -2529,7 +2503,6 @@
     var options = { uri: 'spotify:track:7mDTvYD2ieE4Q28XFziMfJ', width: '100%', height: 80 };
     iFrameAPI.createController(host, options, function(ctrl){
       controller = ctrl;
-      window.__spotifyController = ctrl;
       setStatus('Playing your song');
       try{
         ctrl.addListener('playback_update', function(e){
