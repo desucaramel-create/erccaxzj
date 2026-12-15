@@ -68,7 +68,7 @@
   }
 
   /* ---------- constants, straight from bouqet.py ---------- */
-  var SPIN_SPEED = 0.55, TILT = 0.30, CAM_DIST = 4.0, TYPE_CPS = 18.0;
+  var SPIN_SPEED = 0.55, TILT = 0.15, CAM_DIST = 4.0, TYPE_CPS = 18.0;
   var NUM_HEARTS = 22, NUM_PETALS = 30;
   var HEART_CH = '♥';
   var SHADE = '.:-=+*%@', PETAL_SHADE = '.:+*#%', CORE_SHADE = '.:-=+*';
@@ -272,6 +272,28 @@
       flowers.push(new Flower(kind, pos, axis, pal, R, rnd.uniform(0, 6.28),
                               0.12 + rank * 0.028 + rnd.uniform(0, 0.05)));
     });
+
+    /* crown cap: a dense shell of extra flower points over the
+       dome's top, where the flower discs are thinnest. The discs
+       sit on a 0.68 sphere, so their tops curve away from the
+       silhouette's crown and the top rows held only a few disc
+       edges — a sparse dotted crown over the dense middle, at
+       every density. These points sit on a 0.845 sphere (inside
+       the 0.88 silhouette ellipse at every spin angle), sampled
+       on a golden spiral over the cap (elevation above ~60
+       degrees), each in a flower palette, so the crown is packed
+       flower texture all the way to its top arc. */
+    var CAP_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK, ROSE_LAV];
+    var nCap = n1(340);
+    for(i=0;i<nCap;i++){
+      var yyC = 1.0 - 0.5 * (i + 0.5) / nCap;
+      var rrC = Math.sqrt(Math.max(0, 1.0 - yyC * yyC));
+      var thC = i * 2.399963 + rnd.uniform(0, 0.35);
+      var dC = [rrC * Math.cos(thC), yyC, rrC * Math.sin(thC)];
+      var qC = vadd(CEN, dC, 0.845 * rnd.uniform(0.97, 1.0));
+      P(qC[0], qC[1], qC[2], dC[0], dC[1], dC[2], CAP_PALS[i % CAP_PALS.length],
+        rnd.uniform(-0.06, 0.10), true, null, 0);
+    }
 
     /* eucalyptus sprays with little leaves */
     function leaf(q, e, f, ln, wd, tone){
@@ -868,11 +890,15 @@
         cone = g.rx * (0.62 * (1 - tt) + 0.12 * tt);
       }
       var half = Math.max(ell, cone);
+      /* the crown gets almost no slack: a stray lavender tip or
+         sparkle sitting a cell past the arc is exactly the dotted
+         fringe that used to stand above the dome's top edge */
+      var slack = dyN < -0.55 ? 0.15 : 0.6;
       for(var col = 0; col < cols; col++){
         var idx = row * cols + col;
         if(chars[idx] === 32) continue;
         if(zbuf[idx] < -10) continue; /* a background star: not bouquet */
-        if(Math.abs(col + 0.5 - g.fx) > half + 0.6){
+        if(Math.abs(col + 0.5 - g.fx) > half + slack){
           chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
         }
       }
@@ -955,6 +981,39 @@
       }
       if(!changed) break;
     }
+    /* crown band guarantee: the neighbour fill above can only
+       spread from a solid neighbour, so a crown cell ringed by
+       sky stars (z far below zero — never counted as neighbours)
+       could stay empty forever, leaving a pinhole in the top
+       arc. This last pass walks the dome's top band (down to
+       dyN -0.45) and fills EVERY remaining non-solid cell inside
+       the ellipse from the nearest solid cell in the same column
+       below it — the column under a crown cell is dense dome, so
+       a source is always a few cells away — keeping that cell's
+       colour and a solid flower character. After this pass the
+       top of the dome is the ellipse's own arc, solid across. */
+    for(row = 0; row < rows; row++){
+      dyN = (row + 0.5 - g.fy) / g.ry;
+      if(dyN < -1.0 || dyN > -0.45) continue;
+      for(col = 0; col < cols; col++){
+        idx = row * cols + col;
+        dxN = (col + 0.5 - g.fx) / g.rx;
+        if(dxN * dxN + dyN * dyN > 0.995) continue;
+        ch0 = chars[idx];
+        if(ch0 !== 32 && zbuf[idx] > -10 &&
+           (ch0 === 37 || ch0 === 42 || ch0 === 64 || ch0 === 35 || ch0 === 43 || ch0 === 111)) continue;
+        var src = -1;
+        for(var down = 1; down < rows - row && down <= 14; down++){
+          var cand = idx + down * cols;
+          if(chars[cand] !== 32 && zbuf[cand] > -10){ src = cand; break; }
+        }
+        if(src < 0) continue;
+        var sch = chars[src];
+        chars[idx] = (sch === 42 || sch === 64 || sch === 35 || sch === 43) ? sch : 37;
+        colors[idx] = colors[src];
+        zbuf[idx] = zbuf[src];
+      }
+    }
   }
   /* last pass of the frame: above the dome's top edge there may be
      sky stars and falling hearts, and nothing else — no petals, no
@@ -999,7 +1058,7 @@
 
   function renderFrame(t, ang){
     chars.fill(32); colors.fill(0); zbuf.fill(-1e9);
-    var tilt = TILT + 0.035 * Math.sin(t * 0.5);
+    var tilt = TILT + 0.015 * Math.sin(t * 0.5);
     cam.ca = Math.cos(ang); cam.sa = Math.sin(ang);
     cam.ct = Math.cos(tilt); cam.st = Math.sin(tilt);
     cam.sxs = scale * 2.0;
@@ -1103,7 +1162,23 @@
   function paint(){
     ctx.clearRect(0, 0, cssW, cssH);
     var fs = '700 ' + fontPx.toFixed(1) + 'px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    if(fs !== paint._fs){ paint._fs = fs; ctx.font = fs; }
+    /* the font is set on EVERY frame, unconditionally — never
+       cached. fit() assigns canvas.width/height on every refit
+       (resize, fonts.ready, fullscreen, perf step), and assigning
+       a canvas's size RESETS its 2d context state, font included,
+       back to the default "10px sans-serif". The old code cached
+       the font string and only re-set it when the size changed,
+       so the first refit after the first paint left the canvas
+       drawing in a tiny PROPORTIONAL font forever: every run of
+       glyphs compressed to its natural width instead of tiling
+       its cells, and the dome — above all its crown, where runs
+       are one or two cells long — rendered as sparse, widely
+       gapped dots while the underlying grid was solid all along.
+       Simulators that stub the context never saw it; every real
+       browser did. Setting the same string each frame is cheap
+       and makes the reset harmless. */
+    paint._fs = fs;
+    ctx.font = fs;
     ctx.textBaseline = 'top';
     var yOff = (cellH - fontPx) / 2;
     for(var r=0;r<rows;r++){
@@ -1242,6 +1317,7 @@
              fontPx: fPx, cssH: Math.round(nRows * cH) };
   }
   var lastFitSig = '';
+  var lastNormalFit = null;
   function fitSig(fsFb){
     return (window.innerWidth || 0) + '|' + (window.innerHeight || 0) + '|' +
            detailLevel + '|' + (fsFb ? 1 : 0) + '|' + perfLevel;
@@ -1298,6 +1374,15 @@
       }
       w = w2;
     }
+    /* in the fullscreen fallback the stage fills the whole screen,
+       and sizing the bouquet from that full screen grew it into a
+       bigger, wider grid than the normal view's dome. Fullscreen
+       must show the SAME dome, centred: reuse the last normal
+       view's fit verbatim whenever one exists. */
+    if(fsFb && lastNormalFit){
+      s = lastNormalFit.s;
+      w = lastNormalFit.w;
+    }
     if(w < wAvail) canvas.style.width = w + 'px';
     cols = s.cols; rows = s.rows; scale = s.scale;
     cellW = s.cellW; cellH = s.cellH; fontPx = s.fontPx;
@@ -1313,6 +1398,7 @@
     zbuf = new Float32Array(cols * rows);
     var K = Math.round(clamp(clamp(scale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
+    if(!fsFb) lastNormalFit = { s: s, w: w };
     lastFitSig = fitSig(fsFb);
   }
   /* never let an early sizing hiccup kill the whole engine: if this
@@ -1785,7 +1871,9 @@
      a detail refit landing a frame later could shift the page
      again, after the restore was done; and one animated scrollTo
      cannot win against another in-flight animation. So now a
-     GUARD runs from the press until ~900 ms after the click:
+     GUARD runs from the press until ~900 ms after the click
+     (3 seconds for replay, whose guard also restores the
+     reader's tracked stable position — see below):
      every 40 ms it puts scrollY back where it was, instantly,
      with smooth scrolling suspended for that one jump, so any
      focus-scroll, refit shift or fullscreen layout change that
@@ -1807,20 +1895,53 @@
       de.style.scrollBehavior = prev;
     }
   }
-  function startGuard(fromPress){
+  function startGuard(fromPress, targetY, durMs){
     var now = performance.now();
-    if(fromPress || guardY === null || now > guardUntil) guardY = window.scrollY;
-    guardUntil = now + 900;
+    if(targetY !== undefined && targetY !== null) guardY = targetY;
+    else if(fromPress || guardY === null || now > guardUntil) guardY = window.scrollY;
+    guardUntil = now + (durMs || 900);
     if(!guardTimer) guardTimer = setInterval(guardTick, 40);
     guardTick();
   }
   function endGuard(){ guardUntil = 0; }
   document.addEventListener('wheel', endGuard, {passive:true});
   document.addEventListener('touchmove', endGuard, {passive:true});
+  /* ---------- stable scroll position ----------
+     The replay guard above still lost live, and the reason is
+     what it captured: it recorded scrollY at press time, but a
+     browser (or a tap harness) that scrolls the button into view
+     or focus-scrolls it does so BEFORE the press lands, so the
+     guard faithfully restored the already-drifted position and
+     the drift survived. So the reader's real position is tracked
+     separately: stableY follows scrolls that a person makes
+     (wheel, touch drag, scroll keys — adopted at once) and
+     scrolls that simply persist unchanged for a few seconds
+     (scrollbar drags), but an unexplained instant jump with no
+     gesture behind it — focus scroll, scroll-into-view — is
+     never adopted. Replay's guard restores stableY, so a replay
+     tap puts the page back where the reader actually was, and
+     holds it there for a full 3 seconds. */
+  var stableY = window.scrollY, lastGestureAt = 0, jumpY = null, jumpSince = 0;
+  function noteGesture(){ lastGestureAt = performance.now(); }
+  document.addEventListener('wheel', noteGesture, {passive:true});
+  document.addEventListener('touchmove', noteGesture, {passive:true});
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' ||
+       e.key === 'PageUp' || e.key === 'Home' || e.key === 'End' || e.key === ' ') noteGesture();
+  }, {passive:true});
+  setInterval(function(){
+    if(guardY !== null && performance.now() <= guardUntil) return;
+    var y = window.scrollY, now = performance.now();
+    if(Math.abs(y - stableY) < 1){ jumpY = null; return; }
+    if(now - lastGestureAt < 2600){ stableY = y; jumpY = null; return; }
+    if(jumpY === null || Math.abs(y - jumpY) > 1){ jumpY = y; jumpSince = now; return; }
+    if(now - jumpSince > 2600){ stableY = y; jumpY = null; }
+  }, 120);
   document.addEventListener('pointerdown', function(e){
     var t = e.target;
     while(t && t !== document){
-      if(t.id === 'detailBtn' || t.id === 'snowBtn' || t.id === 'replayBtn' || t.id === 'fsBtn'){
+      if(t.id === 'replayBtn'){ startGuard(true, stableY, 3000); return; }
+      if(t.id === 'detailBtn' || t.id === 'snowBtn' || t.id === 'fsBtn'){
         startGuard(true);
         return;
       }
@@ -1831,6 +1952,16 @@
     if(!btn) return;
     btn.addEventListener('click', function(e){
       if(e) e.__ctlHandled = true;
+      if(btn === replayBtn){
+        startGuard(false, stableY, 3000);
+        fn();
+        startGuard(false, stableY, 3000);
+        /* a focused replay button is a standing invitation for
+           the browser to scroll it into view (and for the space
+           bar to scroll the page): drop the focus once it fired */
+        try{ btn.blur(); }catch(err){}
+        return;
+      }
       startGuard(false);
       fn();
       startGuard(false);
@@ -1846,7 +1977,7 @@
     while(t && t !== document){
       if(t.id === 'detailBtn'){ startGuard(false); cycleDetail(); startGuard(false); return; }
       if(t.id === 'snowBtn'){ startGuard(false); toggleSnow(); startGuard(false); return; }
-      if(t.id === 'replayBtn'){ startGuard(false); doReplay(); startGuard(false); return; }
+      if(t.id === 'replayBtn'){ startGuard(false, stableY, 3000); doReplay(); startGuard(false, stableY, 3000); try{ replayBtn.blur(); }catch(err){} return; }
       if(t.id === 'fsBtn'){ startGuard(false); toggleFs(); startGuard(false); return; }
       t = t.parentNode;
     }
