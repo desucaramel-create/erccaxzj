@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/style.css?v=49">
+  <link rel="stylesheet" href="css/style.css?v=50">
 </head>
 <body>
 
@@ -73,6 +73,53 @@
   <div class="bouquet-stage" id="bouquetStage">
     <div class="bouquet-wrap">
       <canvas id="bouquetCanvas" role="img" tabindex="0" aria-label="A bouquet of flowers drawn from tiny colorful characters. The flowers bloom one by one, then the bouquet spins slowly. Tap to pause or resume the spin."></canvas>
+      <!-- ribbon + bow overlay: an SVG pinned to the dome-cone junction
+           over the canvas (see .ribbon-overlay in the stylesheet).
+           viewBox 340x230; the band's centre sits at y=135, the bow's
+           loops span x=28..312 — the positioning script scales and
+           places the box from those two facts and the engine's
+           projected junction anchor. The loops sit ABOVE the band
+           (their bottoms end a few units before the band's top edge)
+           and the knot bridges them, so the band stays exposed as
+           one continuous horizontal strip across the whole cone,
+           on both sides of the knot. -->
+      <div class="ribbon-overlay" id="ribbonOverlay" aria-hidden="true">
+        <svg viewBox="0 0 340 230" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+          <defs>
+            <linearGradient id="rbBand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e8305a"/><stop offset=".55" stop-color="#c21440"/><stop offset="1" stop-color="#8f0f31"/>
+            </linearGradient>
+            <linearGradient id="rbLoop" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fb4d6d"/><stop offset=".6" stop-color="#d81b4c"/><stop offset="1" stop-color="#a11238"/>
+            </linearGradient>
+            <linearGradient id="rbTail" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#c21440"/><stop offset="1" stop-color="#7e0c2a"/>
+            </linearGradient>
+            <linearGradient id="rbKnot" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff7d95"/><stop offset=".55" stop-color="#ec2756"/><stop offset="1" stop-color="#b3123f"/>
+            </linearGradient>
+          </defs>
+          <!-- tails: hang below the band, behind it, tips notched -->
+          <path d="M153 138 L116 212 L139 201 L152 218 L168 146 Z" fill="url(#rbTail)" stroke="#6d0a24" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M187 138 L224 212 L201 201 L188 218 L172 146 Z" fill="url(#rbTail)" stroke="#6d0a24" stroke-width="3" stroke-linejoin="round"/>
+          <!-- bow loops: two big loops sitting on top of the band,
+               each with a darker fold where the ribbon turns in
+               toward the knot -->
+          <g stroke="#6d0a24" stroke-width="3">
+            <ellipse cx="97" cy="72" rx="71" ry="40" transform="rotate(-16 97 72)" fill="url(#rbLoop)"/>
+            <ellipse cx="243" cy="72" rx="71" ry="40" transform="rotate(16 243 72)" fill="url(#rbLoop)"/>
+          </g>
+          <ellipse cx="104" cy="74" rx="33" ry="16" transform="rotate(-16 104 74)" fill="#7e0c2a" opacity=".55"/>
+          <ellipse cx="236" cy="74" rx="33" ry="16" transform="rotate(16 236 74)" fill="#7e0c2a" opacity=".55"/>
+          <!-- the band: one continuous horizontal strip across the
+               cone, exposed in full on both sides of the knot -->
+          <rect x="72" y="118" width="196" height="34" rx="7" fill="url(#rbBand)" stroke="#6d0a24" stroke-width="3"/>
+          <rect x="76" y="122" width="188" height="7" rx="3.5" fill="#ffffff" opacity=".20"/>
+          <!-- knot: a bright block bridging the loops, centred on the band -->
+          <rect x="151" y="110" width="38" height="50" rx="11" fill="url(#rbKnot)" stroke="#6d0a24" stroke-width="3"/>
+          <rect x="157" y="116" width="9" height="38" rx="4.5" fill="#ffffff" opacity=".28"/>
+        </svg>
+      </div>
     </div>
     <p class="spin-hint" id="spinHint" aria-hidden="true">tap the bouquet to pause the spin</p>
   </div>
@@ -143,9 +190,10 @@
 
 
 
+
 <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
 
 
-  <script src="js/main.js?v=49"></script>
+  <script src="js/main.js?v=50"></script>
 </body>
 </html>
