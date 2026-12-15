@@ -1519,7 +1519,16 @@
         x: cssW / 2,
         y: rowA * cellH,
         bandHalf: (coneR(BY) + 0.055) * fA * scale * 2 * cellW,
-        loopHalf: 0.46 * fA * scale * 2 * cellW
+        loopHalf: 0.46 * fA * scale * 2 * cellW,
+        /* the canvas CSS size this anchor was projected for: the
+           positioning script scales the anchor by the ratio of the
+           canvas's ACTUAL on-screen box to this size, so the bow
+           tracks the canvas as rendered even while a refit is
+           still catching up with a layout change (a fullscreen
+           toggle above all) and CSS is stretching the old grid
+           across a new box */
+        cw: cssW,
+        ch: cssH
       };
       if(window.__positionRibbon) window.__positionRibbon();
     })();
@@ -1734,16 +1743,36 @@
        bouquet engine projects that junction on every fit and stores
        it in window.__ribbonAnchor (CSS pixels from the canvas's
        top-left, with the projected half-widths of the band and of
-       the bow's loops); this script turns the anchor into the
-       overlay's pixel size and position, from the canvas's own box
-       (its offset within the wrap plus the anchor). It re-runs on
-       resize, on any canvas/wrap size change (a ResizeObserver —
-       which is also what fires on detail changes and fullscreen
-       refits, since both resize the canvas), on fullscreenchange,
-       and on a slow timer as a backstop, so the band stays on the
-       junction at every viewport and detail level, spinning or
-       paused. The overlay has pointer-events:none, so it never
-       blocks a tap on the bouquet. --- */
+       the bow's loops, and the canvas CSS size they belong to).
+       This script turns the anchor into the overlay's pixel size
+       and position MEASURED FROM THE CANVAS'S ACTUAL ON-SCREEN BOX:
+       both boxes come from getBoundingClientRect() in the live
+       page — the canvas's rect minus the overlay's offsetParent
+       rect (the origin the overlay's transform is placed from) —
+       and the anchor is scaled by the ratio of the rendered box
+       to the size it was projected for. No layout offset
+       (offsetLeft/offsetTop) and no assumed origin is trusted:
+       those are exactly what drifted in the live page, where the
+       bow rendered up at the dome's top-left instead of on the
+       junction, because the offsets the old code added up did not
+       describe the box the canvas was actually painted into.
+       Rect differences are scroll-independent, and they describe
+       the fullscreen layout just as directly as the normal one,
+       so the same math holds in real fullscreen (the overlay
+       lives inside the stage, which is inside the document
+       element that goes fullscreen) and in the in-page fallback
+       (where the stage is fixed across the viewport).
+       It re-runs on every engine fit (the engine calls
+       window.__positionRibbon), on resize, on any canvas/wrap
+       size change (a ResizeObserver — which is also what fires
+       on detail changes and fullscreen refits, since both resize
+       the canvas), on fullscreenchange (immediately, on the next
+       frame, and as the transition settles), when the webfont
+       arrives (a font swap refits the grid), and on a slow timer
+       as a backstop, so the band stays on the junction at every
+       viewport and detail level, spinning or paused. The overlay
+       has pointer-events:none, so it never blocks a tap on the
+       bouquet. --- */
 (function(){
   var overlay = document.getElementById('ribbonOverlay');
   var canvas = document.getElementById('bouquetCanvas');
@@ -1757,10 +1786,27 @@
   function positionRibbon(){
     var a = window.__ribbonAnchor;
     if(!a || !a.loopHalf) return;
-    var w = a.loopHalf * 2 * (VB_W / LOOP_SPAN);
+    var parent = overlay.offsetParent;
+    if(!parent) return;
+    /* the canvas's actual on-screen box, and the origin this
+       overlay's transform is measured from (its offsetParent's
+       padding box), both read live from the rendered page */
+    var cr = canvas.getBoundingClientRect();
+    if(!cr.width || !cr.height) return;
+    var pr = parent.getBoundingClientRect();
+    var originX = pr.left + (parent.clientLeft || 0);
+    var originY = pr.top + (parent.clientTop || 0);
+    /* the anchor was projected for the canvas size stored with
+       it; scale it onto the box the canvas is really shown in,
+       so a grid CSS is still stretching toward a refit (the
+       fullscreen toggle, above all) carries the bow with it
+       instead of leaving the bow behind at the old size */
+    var sx = a.cw ? cr.width / a.cw : 1;
+    var sy = a.ch ? cr.height / a.ch : sx;
+    var w = a.loopHalf * sx * 2 * (VB_W / LOOP_SPAN);
     var h = w * (VB_H / VB_W);
-    var left = canvas.offsetLeft + a.x - w / 2;
-    var top = canvas.offsetTop + a.y - h * (BAND_CY / VB_H);
+    var left = (cr.left - originX) + a.x * sx - w / 2;
+    var top = (cr.top - originY) + a.y * sy - h * (BAND_CY / VB_H);
     var key = Math.round(w * 2) + '|' + Math.round(left * 2) + '|' + Math.round(top * 2);
     if(key === lastKey) return;
     lastKey = key;
@@ -1777,10 +1823,30 @@
     ro.observe(canvas);
     if(canvas.parentElement) ro.observe(canvas.parentElement);
   }
-  document.addEventListener('fullscreenchange', function(){
+  /* fullscreen, in either mode: re-place the bow the moment the
+     change lands, on the next painted frame, and again as the
+     transition and the engine's refits settle — the canvas's box
+     is re-measured live each time, so the bow follows it into
+     fullscreen and back out instead of vanishing with the layout
+     it was placed for */
+  function onFsChange(){
+    positionRibbon();
+    if(window.requestAnimationFrame) requestAnimationFrame(positionRibbon);
     setTimeout(positionRibbon, 60);
-    setTimeout(positionRibbon, 400);
-  });
+    setTimeout(positionRibbon, 200);
+    setTimeout(positionRibbon, 500);
+  }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  document.addEventListener('mozfullscreenchange', onFsChange);
+  document.addEventListener('MSFullscreenChange', onFsChange);
+  /* the fs-fallback class flips without any fullscreen event:
+     watch it too, so the fallback's fixed stage gets the same
+     re-placement the moment it engages or releases */
+  if(window.MutationObserver){
+    new MutationObserver(onFsChange).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
+  }
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ positionRibbon(); });
   setInterval(positionRibbon, 600);
 })();
 /* --- Control bar: detail / snow / replay / fullscreen ---
