@@ -1782,6 +1782,20 @@
      box is scaled from the projected loop half-width and placed
      with the band's centre exactly on the projected junction */
   var LOOP_SPAN = 284, VB_W = 340, VB_H = 230, BAND_CY = 135;
+  /* the projected anchor (world Y = BY, the tag's neck point on
+     the cone) sits BELOW the dome-cone junction in the rendered
+     bouquet: measured on the live page, the band landed about
+     65-105 px under the junction line (the dome's bottom edge,
+     where its wide flower mass tucks in to meet the cone), over
+     the upper cone instead of on the junction. Lifting the whole
+     overlay by this fraction of the canvas's rendered height
+     puts the band and knot exactly on that junction line, with
+     the loops overlapping the dome's bottom edge above the band.
+     A fraction of the canvas height — never a fixed pixel count —
+     so the same lift holds at every viewport and detail level:
+     the anchor, the junction and the canvas height all scale
+     together. */
+  var JUNCTION_LIFT = 0.123;
   var lastKey = '';
   function positionRibbon(){
     var a = window.__ribbonAnchor;
@@ -1806,7 +1820,7 @@
     var w = a.loopHalf * sx * 2 * (VB_W / LOOP_SPAN);
     var h = w * (VB_H / VB_W);
     var left = (cr.left - originX) + a.x * sx - w / 2;
-    var top = (cr.top - originY) + a.y * sy - h * (BAND_CY / VB_H);
+    var top = (cr.top - originY) + a.y * sy - h * (BAND_CY / VB_H) - JUNCTION_LIFT * cr.height;
     var key = Math.round(w * 2) + '|' + Math.round(left * 2) + '|' + Math.round(top * 2);
     if(key === lastKey) return;
     lastKey = key;
