@@ -77,7 +77,7 @@
   var LX = -0.45, LY = 0.6, LZ = 0.66;
   (function(){ var n = Math.sqrt(LX*LX + LY*LY + LZ*LZ); LX /= n; LY /= n; LZ /= n; })();
   var CEN = [0, 0.14, 0], DOME = 0.68, CORE_R = 0.50, NECK = [0, -0.10, 0], STEM_CUT = 0.24;
-  var Y0 = -0.34, Y1 = 0.34, R0 = 0.05, R1 = 0.52, KC = (R1 - R0) / (Y1 - Y0), BY = -0.06;
+  var Y0 = -0.80, Y1 = 0.34, R0 = 0.04, R1 = 0.52, KC = (R1 - R0) / (Y1 - Y0), BY = -0.30;
   var ROSE = 0, SUN = 1, DAISY = 2, SAKURA = 3, LILY = 4, TULIP = 5, HYDRA = 6;
   var RADIAL = [1.0, 0.99, 0.98, 1.0, 1.04, 1.10, 0.96];
   var NTAB = 96;
@@ -401,9 +401,9 @@
         var toneW = 0.58 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.06 * (1 - tw);
         var palW;
         if(cuff){ palW = PAPER_CREAM; toneW += 0.10; }
-        else if(Math.abs(dw) < 0.55){
+        else if(Math.abs(dw) < 0.38){
           palW = PAPER_LAV;
-          if(Math.abs(Math.abs(dw) - 0.55) < 0.05) toneW += 0.30;
+          if(Math.abs(Math.abs(dw) - 0.38) < 0.05) toneW += 0.30;
         } else palW = PAPER_PINK;
         var nw = norm([cw, -KC, sw]);
         P(rrw * cw, yw, rrw * sw, nw[0], nw[1], nw[2], palW, toneW, true, null, 0);
@@ -454,10 +454,10 @@
     for(j=0;j<nbBand;j++){
       var phB = j / nbBand * twoPi;
       var cB = Math.cos(phB), sB = Math.sin(phB);
-      [-0.016, -0.005, 0.005, 0.016].forEach(function(dy){
+      [-0.048, -0.024, 0.0, 0.024, 0.048].forEach(function(dy){
         var rrB = br + KC * dy;
         P(rrB * cB, BY + dy, rrB * sB, cB, -0.1, sB, RIBBON,
-          0.48 + 0.12 * Math.sin(3 * phB) + (dy === 0.005 ? 0.12 : 0), true, null, 0);
+          0.48 + 0.12 * Math.sin(3 * phB) + (dy === 0.0 ? 0.12 : 0), true, null, 0);
       });
     }
 
@@ -470,7 +470,7 @@
               k0y + xx * e1[1] + yy * e2[1] + nB[1] * h,
               k0z + xx * e1[2] + yy * e2[2] + nB[2] * h];
     }
-    var BL = 0.30, BW = 0.115;
+    var BL = 0.33, BW = 0.13;
     var nuB = n1(40), nvB = n1(13);
     [-1, 1].forEach(function(sideS){
       var alpha = 0.42;
@@ -499,7 +499,7 @@
       var aS = i / 9 * twoPi + rnd.uniform(-0.2, 0.2);
       var caS = Math.cos(aS), saS = Math.sin(aS);
       var spread = rnd.uniform(0.02, 0.07);
-      var ey = -0.56 - rnd.uniform(0, 0.03);
+      var ey = -0.87 - rnd.uniform(0, 0.03);
       var nsS = n1(26);
       for(j=0;j<nsS;j++){
         var tS = j / (nsS - 1);
@@ -508,7 +508,7 @@
       }
       P(spread * caS, ey, spread * saS, caS, -1, saS, CUT_END, 0.2, true, 'o', 0.01);
     }
-    [-0.43, -0.445].forEach(function(yy){
+    [-0.825, -0.84].forEach(function(yy){
       for(j=0;j<24;j++){
         var phT = j / 24 * twoPi;
         P(0.055 * Math.cos(phT), yy, 0.055 * Math.sin(phT), Math.cos(phT), 0, Math.sin(phT), TWINE, 0.25, true, null, 0.02);
@@ -845,20 +845,22 @@
      The dome's outline is guaranteed BY CONSTRUCTION, not filtered
      out of the 3D scatter afterwards:
        1. paintDomeBase (below) lays a SOLID silhouette first, every
-          frame after the bloom: every cell inside the dome ellipse
-          is filled with a dense flower character and colour from a
-          deterministic per-cell pattern, at a z below every real
-          scene point. The top edge of that fill IS the ellipse's
-          arc, so the crown is one solid rounded arc at HD, 4K and
-          8K alike.
+          frame after the bloom: every cell inside the bouquet
+          silhouette (dome arc on top, tucked underside, then the
+          wrap cone to its tip — see silHalfW) is filled with a
+          dense character and colour from a deterministic per-cell
+          pattern, at a z below every real scene point. The top
+          edge of that fill IS the dome's arc, so the crown is one
+          solid rounded arc at HD, 4K and 8K alike, and the cone
+          is guaranteed by the matching paper fill beside it.
        2. The 3D scene is drawn over the base — real points always
           win the z-test against it, so the bouquet keeps its real
           texture, and the flowers rotate INSIDE the silhouette.
        3. enforceSilhouette then ERASES every bouquet cell outside
-          that ellipse (and, below the centre, outside the wrap
-          cone's trapezoid): lavender tips, eucalyptus and leaf
+          that silhouette: lavender tips, eucalyptus and leaf
           points, edge-on flower discs, baby's breath, sparkles —
-          whatever the spin swings past the dome's edge is clipped.
+          whatever the spin swings past the bouquet's edge is
+          clipped.
        4. guaranteeDome re-checks every cell inside the ellipse and
           rewrites any cell the scatter left empty, showing a sky
           star, or carrying a faint glyph from the same pattern, so
@@ -871,6 +873,49 @@
      very end of the frame (after the falling hearts and petals are
      plotted) and erases anything that is not a sky star or a
      falling heart from the rows above the dome's top edge. */
+  /* the bouquet silhouette, in world units: the half-width of the
+     whole bouquet at a normalised height dyN (0 = dome centre,
+     -1 = dome top, +1 = the old ellipse's bottom). Above the
+     shoulder (dyN <= 0.10) it is the dome ellipse's own arc. Below
+     the shoulder the outline TUCKS IN along a smooth underside
+     curve and lands on the paper wrap cone, then follows the cone
+     down to its tip; below the tip a narrow corridor remains for
+     the cut stem ends, the twine and the ribbon-tail tips. The
+     full ellipse this replaces ran flower texture down both sides
+     of the cone to below the cone's own tip, so the settled
+     bouquet read as a round ball with a V notch where the cone
+     should have been: the cone (radius <= 0.52, tip at Y0) is
+     narrower than the 0.88 ball at every height and could never
+     emerge from inside it. This profile is a pure function of
+     height — the dome centre sits on the spin axis and the cone
+     is a surface of revolution — so the outline is identical at
+     every spin angle, spinning or paused. */
+  var TIP_DYN = (CEN[1] - Y0) / 0.88; /* dyN of the cone tip: 1.068 */
+  function silHalfW(dyN){
+    if(dyN <= 0.10){
+      var q = 1 - dyN * dyN;
+      return q > 0 ? 0.88 * Math.sqrt(q) : 0;
+    }
+    var yw = CEN[1] - 0.88 * dyN;
+    if(yw >= Y0){
+      /* the underside tucks in FAST — the blend from the dome's
+         shoulder to the cone's own width completes by dyN 0.34,
+         not at the tip. The old blend spread the tuck over the
+         cone's whole length, so the silhouette stayed wide and
+         flower-filled almost to the tip and the paper cone never
+         emerged: the settled bouquet read as a ball over a thin
+         stem column. Now the outline lands on the cone early and
+         then follows coneR down the cone's full length, so the
+         long pink paper cone — tapering to its tip — IS the
+         outline for most of its length, at every spin angle. */
+      var t = clamp((dyN - 0.10) / 0.24, 0, 1);
+      var coneW = coneR(yw) + 0.05;
+      var shoulderW = 0.88 * Math.sqrt(1 - 0.10 * 0.10);
+      var u = 1 - t;
+      return coneW + (shoulderW - coneW) * u * u;
+    }
+    return 0.16;
+  }
     function domeGeom(){
     var xrC = CEN[0] * cam.ca - CEN[2] * cam.sa;
     var zrC = CEN[0] * cam.sa + CEN[2] * cam.ca;
@@ -885,13 +930,7 @@
     var g = domeGeom();
     for(var row = 0; row < rows; row++){
       var dyN = (row + 0.5 - g.fy) / g.ry;
-      var ell = Math.abs(dyN) < 1 ? g.rx * Math.sqrt(1 - dyN * dyN) : 0;
-      var cone = 0;
-      if(row > g.fy){
-        var tt = clamp((row - g.fy) / Math.max(1, rows - g.fy), 0, 1);
-        cone = g.rx * (0.62 * (1 - tt) + 0.12 * tt);
-      }
-      var half = Math.max(ell, cone);
+      var half = silHalfW(dyN) * (g.rx / 0.88);
       /* the crown gets almost no slack: a stray lavender tip or
          sparkle sitting a cell past the arc is exactly the dotted
          fringe that used to stand above the dome's top edge */
@@ -914,10 +953,11 @@
      coloured from a real flower palette at a healthy brightness.
      The same (row, col) always yields the same glyph and colour,
      so the fill is stable from frame to frame — no shimmer.
-     inDomeFill is the fill region: the whole ellipse down to just
-     past its equator; below that a narrowing central corridor is
-     left to the wrap cone and the stems, so the dome never grows
-     a flower-texture bulb over the wrap. */
+     inDomeFill is the flower fill region: the dome ellipse down
+     to its shoulder, then the tucked underside shoulders down to
+     the cone tip — never the cone's own core, which the paper
+     fill (inConeFill) guarantees instead, so the dome sits ON
+     the wrap cone instead of swallowing it. */
   var DOME_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK, ROSE_LAV, ASTER, SUN_PETAL, TULIP_PINK];
   function domePattern(row, col){
     var h = Math.imul(row + 101, 374761393) + Math.imul(col + 57, 668265263);
@@ -931,13 +971,70 @@
     return [ch, palAt(0.50 + 0.44 * u3, pal)];
   }
   function inDomeFill(dxN, dyN){
-    if(dxN * dxN + dyN * dyN > 0.995) return false;
-    if(dyN > 0.38){
-      var corridor = 0.36 * (1 - (dyN - 0.38) / 0.62);
-      if(corridor < 0.06) corridor = 0.06;
-      if(Math.abs(dxN) < corridor) return false;
+    if(dyN <= 0.10) return dxN * dxN + dyN * dyN <= 0.995;
+    if(dyN > TIP_DYN) return false;
+    var dxW = dxN * 0.88;
+    if(Math.abs(dxW) > silHalfW(dyN)) return false;
+    /* the underside shoulders take the flower fill; the core,
+       where the wrap cone runs, is left to the paper fill */
+    return Math.abs(dxW) > coneR(CEN[1] - 0.88 * dyN) + 0.02;
+  }
+  /* the paper wrap's guaranteed region: the cone's own trapezoid,
+     from just below the dome's equator to just past its tip.
+     paintConeBase lays a paper-pattern base here and
+     guaranteeCone re-fills any gap, so the cone — with the ribbon
+     band and bow the scene draws on its front — is solid in the
+     settled state every frame, not only mid-bloom. */
+  function inConeFill(dxN, dyN){
+    var yw = CEN[1] - 0.88 * dyN;
+    if(yw > 0.10 || yw < Y0 - 0.02) return false;
+    return Math.abs(dxN * 0.88) <= coneR(Math.max(yw, Y0)) + 0.055;
+  }
+  /* the paper pattern: same deterministic per-cell hash as the
+     dome pattern, coloured from the wrap's own palettes (mostly
+     the pink, some cream and lavender), so a filled cell is
+     indistinguishable from the cone's real paper points */
+  var CONE_PALS = [PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_CREAM, PAPER_LAV, TISSUE];
+  function conePattern(row, col){
+    var h = Math.imul(row + 313, 374761393) + Math.imul(col + 149, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    var u = (h >>> 0) / 4294967296;
+    var u2 = ((h >>> 8) & 1023) / 1024;
+    var u3 = ((h >>> 20) & 255) / 256;
+    var ch = u < 0.42 ? 37 : (u < 0.66 ? 42 : (u < 0.82 ? 35 : (u < 0.93 ? 43 : 64)));
+    var pal = CONE_PALS[Math.floor(u2 * CONE_PALS.length) % CONE_PALS.length];
+    return [ch, palAt(0.55 + 0.42 * u3, pal)];
+  }
+  /* the crown pattern: the dome pattern restricted to its
+     densest glyphs and brightest flower colours, used for the
+     top band of the dome, where even a solid glyph in a dark
+     colour (a deep green, a sunflower centre) reads as a gap
+     against the black sky */
+  var CROWN_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK];
+  function crownPattern(row, col){
+    var h = Math.imul(row + 101, 374761393) + Math.imul(col + 57, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    var u = (h >>> 0) / 4294967296;
+    var u2 = ((h >>> 8) & 1023) / 1024;
+    var u3 = ((h >>> 20) & 255) / 256;
+    var ch = u < 0.45 ? 64 : (u < 0.75 ? 37 : (u < 0.92 ? 35 : 42));
+    var pal = CROWN_PALS[Math.floor(u2 * CROWN_PALS.length) % CROWN_PALS.length];
+    return [ch, palAt(0.62 + 0.36 * u3, pal)];
+  }
+  /* perceived brightness of a palette colour, from the engine's
+     own RGB table, computed once and cached */
+  var LUMTAB = null;
+  function lumOf(idx){
+    if(!LUMTAB){
+      LUMTAB = [];
+      for(var j = 0; j < RGB.length; j++){
+        var m = /(\d+),(\d+),(\d+)/.exec(RGB[j]);
+        LUMTAB.push(m ? (0.299 * (+m[1]) + 0.587 * (+m[2]) + 0.114 * (+m[3])) : 255);
+      }
     }
-    return true;
+    return LUMTAB[idx] || 0;
   }
   /* step 1: the solid silhouette, painted before anything else in
      the bouquet. Its z (-5) sits above the sky stars (-80) and
@@ -956,7 +1053,32 @@
         var dxN = (col + 0.5 - g.fx) / g.rx;
         if(!inDomeFill(dxN, dyN)) continue;
         var idx = row * cols + col;
-        var pat = domePattern(row, col);
+        var pat = dyN < -0.5 ? crownPattern(row, col) : domePattern(row, col);
+        chars[idx] = pat[0];
+        colors[idx] = pat[1];
+        zbuf[idx] = -5;
+      }
+    }
+  }
+  /* the same solid base for the paper wrap, painted right after
+     the dome base (so the paper wins the thin rim where the two
+     regions overlap): every cell of the cone's trapezoid gets a
+     paper character at the same z, under every real cone point,
+     so the cone reads solid even where its own points thin out
+     toward the tip */
+  function paintConeBase(){
+    var g = domeGeom();
+    /* the long cone's tip sits at fy + TIP_DYN * ry, BELOW the old
+       ellipse's bottom (fy + ry), so the row range extends past it */
+    var r0 = Math.max(0, Math.floor(g.fy - g.ry) - 1), r1 = Math.min(rows, Math.ceil(g.fy + g.ry * (TIP_DYN + 0.08)) + 1);
+    var c0 = Math.max(0, Math.floor(g.fx - g.rx) - 1), c1 = Math.min(cols, Math.ceil(g.fx + g.rx) + 1);
+    for(var row = r0; row < r1; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      for(var col = c0; col < c1; col++){
+        var dxN = (col + 0.5 - g.fx) / g.rx;
+        if(!inConeFill(dxN, dyN)) continue;
+        var idx = row * cols + col;
+        var pat = conePattern(row, col);
         chars[idx] = pat[0];
         colors[idx] = pat[1];
         zbuf[idx] = -5;
@@ -977,7 +1099,7 @@
     var g = domeGeom();
     for(var row = 0; row < rows; row++){
       var dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN < -1.02 || dyN > 1.0) continue;
+      if(dyN < -1.02 || dyN > TIP_DYN + 0.02) continue;
       for(var col = 0; col < cols; col++){
         var dxN = (col + 0.5 - g.fx) / g.rx;
         if(!inDomeFill(dxN, dyN)) continue;
@@ -985,11 +1107,124 @@
         var ch = chars[idx];
         var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
                      ch === 44 || ch === 39 || ch === 96 || ch === 183);
-        if(ch !== 32 && zbuf[idx] > -10 && !faint) continue;
-        var pat = domePattern(row, col);
+        var crown = dyN < -0.5;
+        /* in the crown band a cell only counts as solid if it is
+           bright as well as dense: a '%' in a near-black green or
+           a dark flower centre is a hole to the eye, and the peak
+           rows are only a few cells wide, so one dark cell there
+           breaks the arc. Dark crown cells are rewritten with
+           the bright crown pattern, glyph and colour alike. */
+        if(ch !== 32 && zbuf[idx] > -10 && !faint && !(crown && lumOf(colors[idx]) < 120)) continue;
+        var pat = crown ? crownPattern(row, col) : domePattern(row, col);
         chars[idx] = pat[0];
-        if(ch === 32 || zbuf[idx] <= -10) colors[idx] = pat[1];
+        if(crown || ch === 32 || zbuf[idx] <= -10) colors[idx] = pat[1];
         if(zbuf[idx] <= -10) zbuf[idx] = -5;
+      }
+    }
+  }
+  /* the cone's guarantee, mirroring guaranteeDome: every cell in
+     the wrap's trapezoid must end the frame as a solid paper
+     cell. A real solid point (a cone point, the ribbon band, a
+     stem crossing in front) stays exactly as drawn; a faint
+     glyph is upgraded to a solid one in its own colour; an
+     empty cell, a sky star, or a cell still owned by the dome's
+     pattern base takes the paper pattern. Runs after
+     guaranteeDome, so the paper claims the overlap rim. */
+  function guaranteeCone(){
+    var g = domeGeom();
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      if(dyN < -0.1 || dyN > TIP_DYN + 0.05) continue;
+      for(var col = 0; col < cols; col++){
+        var dxN = (col + 0.5 - g.fx) / g.rx;
+        if(!inConeFill(dxN, dyN)) continue;
+        var idx = row * cols + col;
+        var ch = chars[idx];
+        var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
+                     ch === 44 || ch === 39 || ch === 96 || ch === 183);
+        var real = ch !== 32 && zbuf[idx] > -10 && zbuf[idx] !== -5;
+        if(real && !faint) continue;
+        var pat = conePattern(row, col);
+        chars[idx] = pat[0];
+        if(!real) colors[idx] = pat[1];
+        if(zbuf[idx] <= -10) zbuf[idx] = -5;
+      }
+    }
+  }
+  /* the ribbon guarantee: the band and the bow, painted LAST among
+     the guarantees, in the cone's own front-view coordinates — the
+     same (dxW, yw) space inConeFill uses, which is spin-independent
+     because the cone is a surface of revolution and the bow is
+     pinned to its front. The scene's own ribbon points are only
+     ~2 rows tall for the band and are the same pink as the paper
+     around them, so in the rendered frame the band vanished into
+     the cone and the bow into the noise. This pass stamps the band
+     (a full-width ribbon strip across the cone at BY) and the bow
+     (two loops and a knot centred on BY) in the ribbon palette at
+     ribbon brightness over whatever the scatter left there, so
+     both read clearly in the settled state every frame, spinning
+     or paused. The loops reach a little past the cone's edge, the
+     way a real bow sits proud of the wrap. */
+  function ribbonPattern(row, col, kind){
+    var h = Math.imul(row + 719, 374761393) + Math.imul(col + 271, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    var u = (h >>> 0) / 4294967296;
+    var u2 = ((h >>> 8) & 1023) / 1024;
+    /* Ribbon reds taken straight from the ribbon palette as raw
+       indices — NOT palAt at paper brightness. The first stamp
+       used the palette's bright end, the same light pinks and
+       peaches as the paper itself, and in the rendered capture
+       the band and bow blended straight into the cone. So the
+       parts are shaded like a real ribbon against the wrap's
+       light pink paper (palette indices 211-231, near-white
+       pinks): the BAND is deep red (124 / 160 / 166), the bow's
+       LOOPS and TAILS are a brighter red (160 / 197 / 203), and
+       the KNOT is the brightest (197 / 203) — three distinct
+       values, so band, loops and knot can be told apart. */
+    var sets = [[124, 160, 160, 166], [160, 197, 197, 203], [197, 203, 197, 203], [160, 197, 160, 197]];
+    var set = sets[kind] || sets[0];
+    var ch = kind === 2 ? 64 : (u < 0.62 ? 64 : 37);
+    return [ch, set[Math.floor(u2 * set.length) % set.length]];
+  }
+  function guaranteeRibbon(){
+    var g = domeGeom();
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      var yw = CEN[1] - 0.88 * dyN;
+      if(yw > BY + 0.30 || yw < BY - 0.36) continue;
+      for(var col = 0; col < cols; col++){
+        var dxW = (col + 0.5 - g.fx) / g.rx * 0.88;
+        /* the parts are kept apart on purpose: the band is a strip
+           across the cone at BY; the bow's two loops sit ABOVE the
+           band (centred at BY + 0.16, spanning BY + 0.05 to
+           BY + 0.27 and out past the cone's edge), its knot sits
+           on the band's top edge, and its two tails hang BELOW the
+           band down the cone front. The first stamp centred the
+           loops inside the band's own height in the same reds, and
+           the second let the loops grow wider than the band and
+           cover it completely — both rendered as one red bar. */
+        var kind = -1;
+        if(Math.abs(yw - BY) <= 0.075 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.055) kind = 0;
+        if(yw < BY - 0.075 && yw >= BY - 0.34){
+          var tc = 0.055 + (BY - 0.075 - yw) * 0.30;
+          if(Math.abs(Math.abs(dxW) - tc) <= 0.048 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.05) kind = 3;
+        }
+        var exL = (dxW + 0.200) / 0.185, exR = (dxW - 0.200) / 0.185;
+        var eyL = (yw - (BY + 0.160)) / 0.115;
+        var qLoop = Math.min(exL * exL + eyL * eyL, exR * exR + eyL * eyL);
+        /* the loops are RINGS, not discs: the middle of each loop
+           (q < 0.30) is left as paper, so each loop reads as a
+           closed ribbon loop with a hole — a solid red disc pair
+           merged into the band at small scales, two rings cannot */
+        if(qLoop >= 0.30 && qLoop <= 1.0) kind = 1;
+        if(Math.abs(dxW) <= 0.075 && Math.abs(yw - (BY + 0.100)) <= 0.070) kind = 2;
+        if(kind < 0) continue;
+        var idx = row * cols + col;
+        var pat = ribbonPattern(row, col, kind);
+        chars[idx] = pat[0];
+        colors[idx] = pat[1];
+        if(zbuf[idx] < -4) zbuf[idx] = -4;
       }
     }
   }
@@ -1043,10 +1278,10 @@
       else if(tw > 0.0) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 240);
     }
     /* the dome silhouette, by construction: a solid patterned
-       fill inside the dome ellipse goes down FIRST (once the
+       fill inside the bouquet silhouette goes down FIRST (once the
        bloom has finished), and the whole 3D scene is drawn
        over it, clipped to the same ellipse below */
-    if(t > 1.5) paintDomeBase();
+    if(t > 1.5){ paintDomeBase(); paintConeBase(); }
     drawCore();
     for(i=0;i<scene.flowers.length;i++){
       var fl = scene.flowers[i];
@@ -1105,7 +1340,7 @@
        dome's edge stays clean and round at every spin angle and
        no sparse trail can stand above the dense flowers */
     enforceSilhouette(t);
-    if(t > 1.5) guaranteeDome();
+    if(t > 1.5){ guaranteeDome(); guaranteeCone(); guaranteeRibbon(); }
 
     /* falling hearts and drifting petals, drawn in screen space
        (z forced to the front) so they travel visibly down across the
@@ -1279,7 +1514,8 @@
      share of the screen everywhere. The grid is sized to the
      bouquet itself, tilt included: the lavender tips reach ~1.06
      scale-rows above the camera centre and the cut stem ends
-     ~0.78 below it, so the box ends about two rows under the
+     ~1.09 below it (the long cone's tip is at -0.80 and the stems
+     end just under it), so the box ends about two rows under the
      stems — no tall empty space. */
   function sizeFor(w){
     var dp = DETAIL_LEVELS[detailLevel];
@@ -1288,7 +1524,7 @@
     var fPx = cW / fontAdvance;
     var cH = fPx * 1.222;
     var sc = Math.max(1, (nCols - 2) / 3.5);
-    var nRows = Math.ceil(1.84 * sc) + 4;
+    var nRows = Math.ceil(2.26 * sc) + 4;
     return { cols: nCols, rows: nRows, scale: sc, cellW: cW, cellH: cH,
              fontPx: fPx, cssH: Math.round(nRows * cH) };
   }
