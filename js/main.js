@@ -94,9 +94,9 @@
   var TULIP_PURPLE = [54,91,97,134,140,183], BLUE = [61,68,69,75,111,117,153];
   var LAVENDER = [54,55,97,98,134,140,183], GREENS = [22,28,28,34,35,71,77,114];
   var EUCALYPTUS = [22,28,29,35,65,72,107,108,114], CORE_GREEN = [22,22,23,28,29,34];
-  var PAPER_PINK = [168,174,211,217,224,225,231], PAPER_LAV = [140,146,183,189,225,231];
-  var PAPER_CREAM = [180,187,223,230,231], TISSUE = [138,175,181,218,224,225,231];
-  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [124,160,166,197,203,209,216];
+  var PAPER_PINK = [168,174,211,211,217,217,224], PAPER_LAV = [168,174,183,211,217,224];
+  var PAPER_CREAM = [211,217,218,224,225,230], TISSUE = [138,175,181,218,224,225,231];
+  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [124,160,167,197,203,210,217];
   var HEART_PRINT = [197,204,211,218], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
   var CUT_END = [151,187,230], HEART_COLORS = [161,197,204,205,211,218], PETAL_COLORS = [175,211,217,218,224,225];
 
@@ -398,9 +398,9 @@
         if(cuff) rrw *= 1.0 + 0.08 * (tw - 0.9) / 0.1;
         var yw = Y0 + (Y1 - Y0) * tw + 0.045 * (Math.abs(Math.sin(5 * ph + 0.3)) - 0.55) * Math.pow(tw, 4);
         var dw = fmod1(ph - (0.7 + 2.1 * tw) + Math.PI + twoPi) - Math.PI;
-        var toneW = 0.58 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.06 * (1 - tw);
+        var toneW = 0.30 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.06 * (1 - tw);
         var palW;
-        if(cuff){ palW = PAPER_CREAM; toneW += 0.10; }
+        if(cuff){ palW = PAPER_PINK; toneW += 0.10; }
         else if(Math.abs(dw) < 0.38){
           palW = PAPER_LAV;
           if(Math.abs(Math.abs(dw) - 0.38) < 0.05) toneW += 0.30;
@@ -869,10 +869,11 @@
      on the spin axis, so the silhouette is identical at every spin
      angle: no flat sides, no flat bottom, no lopsided outline.
      Background stars (z far below zero) are exempt from the erase:
-     they are sky, not bouquet. A final pass, cleanSky, runs at the
-     very end of the frame (after the falling hearts and petals are
-     plotted) and erases anything that is not a sky star or a
-     falling heart from the rows above the dome's top edge. */
+     they are sky, not bouquet. After the falling hearts and petals
+     are plotted (in front of everything, at z = 1e6), repairCrown
+     restamps any crown cell they overwrote, and a final pass,
+     cleanSky, erases anything that is not a sky star from the rows
+     above the dome's top edge, over the dome's span. */
   /* the bouquet silhouette, in world units: the half-width of the
      whole bouquet at a normalised height dyN (0 = dome centre,
      -1 = dome top, +1 = the old ellipse's bottom). Above the
@@ -971,7 +972,7 @@
     return [ch, palAt(0.50 + 0.44 * u3, pal)];
   }
   function inDomeFill(dxN, dyN){
-    if(dyN <= 0.10) return dxN * dxN + dyN * dyN <= 0.995;
+    if(dyN <= 0.10) return dxN * dxN + dyN * dyN <= 0.999;
     if(dyN > TIP_DYN) return false;
     var dxW = dxN * 0.88;
     if(Math.abs(dxW) > silHalfW(dyN)) return false;
@@ -994,7 +995,7 @@
      dome pattern, coloured from the wrap's own palettes (mostly
      the pink, some cream and lavender), so a filled cell is
      indistinguishable from the cone's real paper points */
-  var CONE_PALS = [PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_CREAM, PAPER_LAV, TISSUE];
+  var CONE_PALS = [PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_LAV, PAPER_PINK];
   function conePattern(row, col){
     var h = Math.imul(row + 313, 374761393) + Math.imul(col + 149, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -1159,12 +1160,15 @@
      ~2 rows tall for the band and are the same pink as the paper
      around them, so in the rendered frame the band vanished into
      the cone and the bow into the noise. This pass stamps the band
-     (a full-width ribbon strip across the cone at BY) and the bow
-     (two loops and a knot centred on BY) in the ribbon palette at
-     ribbon brightness over whatever the scatter left there, so
-     both read clearly in the settled state every frame, spinning
-     or paused. The loops reach a little past the cone's edge, the
-     way a real bow sits proud of the wrap. */
+     (a wide solid deep-red strip across the full cone at BY), the
+     bow (two big solid loops resting on the band, their centres
+     shaded deep where the ribbon folds, and a bright knot sitting
+     clearly above the band between them) and two tails hanging
+     below the band down the cone front, all in ribbon reds that
+     contrast strongly with the pink paper, over whatever the
+     scatter left there — big enough to read as band, bow and
+     tails at the rendered size, in the settled state every frame,
+     spinning or paused. */
   function ribbonPattern(row, col, kind){
     var h = Math.imul(row + 719, 374761393) + Math.imul(col + 271, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -1177,48 +1181,64 @@
        peaches as the paper itself, and in the rendered capture
        the band and bow blended straight into the cone. So the
        parts are shaded like a real ribbon against the wrap's
-       light pink paper (palette indices 211-231, near-white
-       pinks): the BAND is deep red (124 / 160 / 166), the bow's
-       LOOPS and TAILS are a brighter red (160 / 197 / 203), and
-       the KNOT is the brightest (197 / 203) — three distinct
-       values, so band, loops and knot can be told apart. */
-    var sets = [[124, 160, 160, 166], [160, 197, 197, 203], [197, 203, 197, 203], [160, 197, 160, 197]];
+       pink paper (palette indices 211-224, clear-to-light
+       pinks): the BAND is the deepest red (88 / 124 / 160), the
+       bow's LOOPS and TAILS a mid red (160 / 167) — kept clear of
+       the knot's reds, or the knot drowns in the loops — the KNOT
+       the brightest (197 / 203 / 204), and each loop's centre a
+       deep shadow red (88 / 124) where the ribbon folds in. Four
+       distinct values, so band, loops, knot and tails can all be
+       told apart at rendered size. (Palette indices are cube
+       coordinates, not shades of one hue: 166 here would be
+       (215,95,0), an orange, and 209 a salmon — both avoided.) */
+    var sets = [[88, 124, 124, 160], [160, 167, 167, 160], [197, 203, 204, 203], [160, 167, 160, 167], [88, 124, 160, 124]];
     var set = sets[kind] || sets[0];
     var ch = kind === 2 ? 64 : (u < 0.62 ? 64 : 37);
     return [ch, set[Math.floor(u2 * set.length) % set.length]];
+  }
+  /* which ribbon part, if any, owns the front-view cell (dxW, yw):
+     0 band, 1 loop, 2 knot, 3 tail, 4 loop fold. The parts are laid
+     out so each one reads on its own at rendered size: the band is
+     a WIDE solid strip across the full cone at BY (0.28 tall, a
+     touch wider than the cone itself, the way a wrapped ribbon
+     overlaps the paper); the bow's two loops are big solid ellipses
+     resting on the band's top edge (centred at BY + 0.32, 0.44 wide
+     and 0.32 tall each — WIDER than the band, so the bow's outline
+     steps out past it instead of merging into one red rectangle),
+     their centres shaded deep red where the ribbon folds in — NOT
+     left as paper holes, which at this scale broke the loops into
+     unreadable rings; the knot is a bright block sitting clearly
+     ABOVE the band, in the gap between the loops; and the two tails
+     hang below the band down the cone front as NARROW strips close
+     to the centre, so the pink paper still frames them on the
+     narrowing cone — the first wide tails covered the whole lower
+     cone and it read red, not pink, below the band. Earlier stamps
+     also failed by size, not by presence: a ~3-row band and ~2-row
+     ring loops rendered as one red smudge of flower characters. */
+  function ribbonKind(dxW, yw){
+    var kind = -1;
+    if(Math.abs(yw - BY) <= 0.14 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.06) kind = 0;
+    if(yw < BY - 0.14 && yw >= BY - 0.50){
+      var dropT = (BY - 0.14) - yw;
+      var tc = 0.045 + dropT * 0.13;
+      if(Math.abs(Math.abs(dxW) - tc) <= 0.045 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.06) kind = 3;
+    }
+    var exL = (dxW + 0.230) / 0.220, exR = (dxW - 0.230) / 0.220;
+    var eyL = (yw - (BY + 0.320)) / 0.160;
+    var qLoop = Math.min(exL * exL + eyL * eyL, exR * exR + eyL * eyL);
+    if(qLoop <= 1.0) kind = qLoop < 0.28 ? 4 : 1;
+    if(Math.abs(dxW) <= 0.085 && Math.abs(yw - (BY + 0.320)) <= 0.100) kind = 2;
+    return kind;
   }
   function guaranteeRibbon(){
     var g = domeGeom();
     for(var row = 0; row < rows; row++){
       var dyN = (row + 0.5 - g.fy) / g.ry;
       var yw = CEN[1] - 0.88 * dyN;
-      if(yw > BY + 0.30 || yw < BY - 0.36) continue;
+      if(yw > BY + 0.50 || yw < BY - 0.52) continue;
       for(var col = 0; col < cols; col++){
         var dxW = (col + 0.5 - g.fx) / g.rx * 0.88;
-        /* the parts are kept apart on purpose: the band is a strip
-           across the cone at BY; the bow's two loops sit ABOVE the
-           band (centred at BY + 0.16, spanning BY + 0.05 to
-           BY + 0.27 and out past the cone's edge), its knot sits
-           on the band's top edge, and its two tails hang BELOW the
-           band down the cone front. The first stamp centred the
-           loops inside the band's own height in the same reds, and
-           the second let the loops grow wider than the band and
-           cover it completely — both rendered as one red bar. */
-        var kind = -1;
-        if(Math.abs(yw - BY) <= 0.075 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.055) kind = 0;
-        if(yw < BY - 0.075 && yw >= BY - 0.34){
-          var tc = 0.055 + (BY - 0.075 - yw) * 0.30;
-          if(Math.abs(Math.abs(dxW) - tc) <= 0.048 && Math.abs(dxW) <= coneR(Math.max(yw, Y0)) + 0.05) kind = 3;
-        }
-        var exL = (dxW + 0.200) / 0.185, exR = (dxW - 0.200) / 0.185;
-        var eyL = (yw - (BY + 0.160)) / 0.115;
-        var qLoop = Math.min(exL * exL + eyL * eyL, exR * exR + eyL * eyL);
-        /* the loops are RINGS, not discs: the middle of each loop
-           (q < 0.30) is left as paper, so each loop reads as a
-           closed ribbon loop with a hole — a solid red disc pair
-           merged into the band at small scales, two rings cannot */
-        if(qLoop >= 0.30 && qLoop <= 1.0) kind = 1;
-        if(Math.abs(dxW) <= 0.075 && Math.abs(yw - (BY + 0.100)) <= 0.070) kind = 2;
+        var kind = ribbonKind(dxW, yw);
         if(kind < 0) continue;
         var idx = row * cols + col;
         var pat = ribbonPattern(row, col, kind);
@@ -1228,21 +1248,90 @@
       }
     }
   }
+  /* the ribbon's own repair, run with repairCrown after the
+     particles: a falling petal speck ('.', ',', a quote) plotted at
+     z = 1e6 punched a visible hole in the band or a loop. Any
+     ribbon cell carrying a petal glyph is restamped. (Hearts are
+     left alone — a heart resting on the ribbon reads as one of the
+     page's falling hearts, not as damage.) */
+  function repairRibbon(){
+    var g = domeGeom();
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      var yw = CEN[1] - 0.88 * dyN;
+      if(yw > BY + 0.50 || yw < BY - 0.52) continue;
+      for(var col = 0; col < cols; col++){
+        var idx = row * cols + col;
+        var ch = chars[idx];
+        if(ch !== 46 && ch !== 44 && ch !== 39 && ch !== 96) continue;
+        var kind = ribbonKind((col + 0.5 - g.fx) / g.rx * 0.88, yw);
+        if(kind < 0) continue;
+        var pat = ribbonPattern(row, col, kind);
+        chars[idx] = pat[0];
+        colors[idx] = pat[1];
+      }
+    }
+  }
+  /* final crown repair, run AFTER the falling hearts and petals
+     are plotted: those particles are drawn at z = 1e6, in front of
+     everything, so a petal speck or a heart landing on the crown
+     overwrote a solid bright cell at the very end of the frame and
+     the peak still rendered as broken strings even though every
+     earlier pass had left it solid. Any cell in the crown band
+     that is not already a solid bright glyph — empty, a sky star
+     showing through, a faint glyph, a petal speck, a heart, or a
+     dark solid — is restamped with the bright crown pattern, so
+     the peak ends every frame as one solid rounded arc. */
+  function repairCrown(){
+    var g = domeGeom();
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      if(dyN < -1.03 || dyN > -0.50) continue;
+      for(var col = 0; col < cols; col++){
+        var dxN = (col + 0.5 - g.fx) / g.rx;
+        if(dxN * dxN + dyN * dyN > 0.999) continue;
+        var idx = row * cols + col;
+        var ch = chars[idx];
+        var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
+                     ch === 44 || ch === 39 || ch === 96 || ch === 183 || ch === 9829);
+        if(ch !== 32 && zbuf[idx] > -10 && !faint && lumOf(colors[idx]) >= 120) continue;
+        var pat = crownPattern(row, col);
+        chars[idx] = pat[0];
+        colors[idx] = pat[1];
+        if(zbuf[idx] <= -10) zbuf[idx] = -5;
+      }
+    }
+  }
   /* last pass of the frame: above the dome's top edge there may be
-     sky stars and falling hearts, and nothing else — no petals, no
-     sparkles, no stray bouquet cell, whatever drew it or whenever
-     in the frame it was drawn */
+     sky stars, and nothing else over the dome's span — no petals,
+     no sparkles, no falling hearts, no stray bouquet cell, whatever
+     drew it or whenever in the frame it was drawn. Level with the
+     crown, a heart or petal speck that landed just past the arc's
+     edge is erased too: the real scene there was already clipped
+     to the silhouette, so a particle at the arc's shoulder reads
+     as a fragment broken off the peak, not as sky. */
   function cleanSky(){
     var g = domeGeom();
     var topRow = Math.floor(g.fy - g.ry);
-    for(var row = 0; row < topRow; row++){
+    for(var row = 0; row < rows; row++){
+      var dyN = (row + 0.5 - g.fy) / g.ry;
+      if(dyN >= -0.50) break;
+      var half = silHalfW(dyN) * (g.rx / 0.88);
       for(var col = 0; col < cols; col++){
         var idx = row * cols + col;
         var ch = chars[idx];
         if(ch === 32) continue;
         if(zbuf[idx] < -10) continue; /* a sky star */
-        if(ch === 9829) continue; /* a falling heart */
-        chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
+        if(row < topRow){
+          /* above the peak: within the dome's span, sky stars
+             only — a falling heart here floats over the arc;
+             outside the span it is open sky and stays */
+          if(ch === 9829 && Math.abs((col + 0.5 - g.fx) / g.rx) > 1.05) continue;
+          chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
+        } else if(Math.abs(col + 0.5 - g.fx) > half + 0.15 &&
+                   (ch === 9829 || ch === 44 || ch === 39 || ch === 96 || ch === 46)){
+          chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
+        }
       }
     }
   }
@@ -1273,7 +1362,7 @@
     for(i=0;i<scene.stars.length;i++){
       var st4 = scene.stars[i];
       var tw = Math.sin(t * st4[3] + st4[2]);
-      if(tw > 0.93) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 43, 252);
+      if(tw > 0.93) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 252);
       else if(tw > 0.5) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 247);
       else if(tw > 0.0) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 240);
     }
@@ -1281,7 +1370,7 @@
        fill inside the bouquet silhouette goes down FIRST (once the
        bloom has finished), and the whole 3D scene is drawn
        over it, clipped to the same ellipse below */
-    if(t > 1.5){ paintDomeBase(); paintConeBase(); }
+    if(t > 1.25){ paintDomeBase(); paintConeBase(); }
     drawCore();
     for(i=0;i<scene.flowers.length;i++){
       var fl = scene.flowers[i];
@@ -1340,7 +1429,7 @@
        dome's edge stays clean and round at every spin angle and
        no sparse trail can stand above the dense flowers */
     enforceSilhouette(t);
-    if(t > 1.5){ guaranteeDome(); guaranteeCone(); guaranteeRibbon(); }
+    if(t > 1.25){ guaranteeDome(); guaranteeCone(); guaranteeRibbon(); }
 
     /* falling hearts and drifting petals, drawn in screen space
        (z forced to the front) so they travel visibly down across the
@@ -1360,9 +1449,11 @@
       plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
     }
 
-    /* the sky above the dome, cleaned LAST of all: only sky stars
-       and falling hearts may remain in the rows above the dome's
-       top edge — petals and anything else plotted up there go */
+    /* the particles above were plotted last and win every z-test,
+       so the crown is repaired after them, and the sky above the
+       dome is cleaned LAST of all: only sky stars may remain over
+       the dome's span in the rows above its top edge */
+    if(t > 1.25){ repairCrown(); repairRibbon(); }
     cleanSky();
 
     paint();
