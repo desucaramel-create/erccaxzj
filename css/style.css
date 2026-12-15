@@ -129,8 +129,22 @@
      below it, so the fullscreen button still fills the screen and
      can be tapped again to exit */
   html.fs-fallback{overflow:hidden}
+  /* while the fallback is on, the rest of the page is hidden
+     outright: the fixed stage used to be transparent, so the
+     headline, quote and keepsakes behind it showed THROUGH the
+     bouquet — the photo card and the "read the letter" button
+     rendered across the middle of the flowers. The stage now
+     carries the page's own background, opaque, and everything
+     except the stage and the control bar is visibility-hidden,
+     so nothing behind can overlap the dome. */
+  html.fs-fallback .page{visibility:hidden}
+  html.fs-fallback .bouquet-stage, html.fs-fallback .control-bar{visibility:visible}
   html.fs-fallback .bouquet-stage{position:fixed;inset:0;z-index:2400;max-width:none;margin:0;
-    border-radius:0;border:0;display:flex;flex-direction:column;justify-content:center}
+    border-radius:0;border:0;display:flex;flex-direction:column;justify-content:center;
+    background:
+      radial-gradient(900px 620px at 50% 34%, rgba(88,28,135,.20), transparent 62%),
+      radial-gradient(700px 480px at 84% 8%, rgba(219,39,119,.07), transparent 60%),
+      linear-gradient(180deg,var(--bg) 0%,var(--bg2) 55%,#05030c 100%)}
   html.fs-fallback .control-bar{position:fixed;left:0;right:0;z-index:2401;margin:0;
     bottom:calc(14px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
 
