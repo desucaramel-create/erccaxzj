@@ -958,11 +958,22 @@
   }
   setInterval(tickType, 50);
 
-  /* ================= sizing ================= */
+  /* ================= sizing =================
+     Detail levels (set from the control bar): HD is the original
+     grid; 4K and 8K use smaller character cells - more columns and
+     rows - and rebuild the scene with a higher point density, so
+     the bouquet reads denser and sharper. */
+  var DETAIL_LEVELS = [
+    { div: 8.8, maxCols: 96, kBoost: 1.0  },
+    { div: 6.4, maxCols: 132, kBoost: 1.35 },
+    { div: 4.9, maxCols: 176, kBoost: 1.7  }
+  ];
+  var detailLevel = 0;
   function fit(){
     var w = canvas.clientWidth || (stage.clientWidth - 12);
     if(!w || w < 40) return;
-    var newCols = clamp(Math.round(w / 8.8), 48, 96);
+    var dp = DETAIL_LEVELS[detailLevel];
+    var newCols = clamp(Math.round(w / dp.div), 48, dp.maxCols);
     cellW = w / newCols;
     cellH = cellW * 1.98;
     var newScale = Math.max(1, (newCols - 2) / 3.5);
@@ -982,9 +993,20 @@
     chars = new Uint16Array(cols * rows);
     colors = new Uint16Array(cols * rows);
     zbuf = new Float32Array(cols * rows);
-    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * 4) / 4;
+    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
+    /* a refit clears the canvas, so repaint at once when the loop
+       is already running instead of waiting for the next frame */
+    if(typeof started !== 'undefined' && started && startAt !== null && scene){
+      try{ renderFrame((performance.now() - startAt) / 1000, currentAng(performance.now())); }catch(e){}
+    }
   }
+  /* control-bar hook: detail re-fits the grid at the new density */
+  window.__setDetail = function(level){
+    detailLevel = clamp(level | 0, 0, DETAIL_LEVELS.length - 1);
+    try{ fit(); }catch(e){}
+    if(started) step(performance.now());
+  };
   /* never let an early sizing hiccup kill the whole engine: if this
      first fit fails, __startScene is still defined below and the run
      loop keeps retrying fit() until the scene exists */
@@ -1430,4 +1452,19 @@
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal('lightbox'); }
   });
   document.getElementById('letterBtn').addEventListener('click', function(){ openModal('letterModal'); });
+})();
+
+/* --- Detail button: cycles HD -> 4K -> 8K through __setDetail.
+       The label updates first, before touching the engine, so the
+       button never looks dead if a hook fails. --- */
+(function(){
+  var detailBtn = document.getElementById('detailBtn');
+  if(!detailBtn) return;
+  var DETAIL_NAMES = ['HD', '4K', '8K'];
+  var detailIdx = 0;
+  detailBtn.addEventListener('click', function(){
+    detailIdx = (detailIdx + 1) % DETAIL_NAMES.length;
+    detailBtn.textContent = 'detail: ' + DETAIL_NAMES[detailIdx];
+    try{ if(window.__setDetail) window.__setDetail(detailIdx); }catch(e){}
+  });
 })();
