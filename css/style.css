@@ -2,6 +2,8 @@
     --bg:#06030f;
     --bg2:#0a0618;
     --ink:#ffffff;
+    --muted:#a79fc4;
+    --muted2:#7e76a3;
     --pink:#ff5da2;
     --pink-soft:#f9a8c9;
     --line:rgba(255,255,255,.10);
@@ -12,7 +14,7 @@
     --font-hand:"Caveat",cursive;
     --bottom-padding:0px;
   }
-  html{box-sizing:border-box;scroll-behavior:smooth;overflow-anchor:none}
+  html{box-sizing:border-box;scroll-behavior:smooth}
   *,*::before,*::after{box-sizing:inherit}
   html,body{min-height:100%;max-width:100%}
   body{
@@ -42,28 +44,15 @@
   .entry.is-open{opacity:0;visibility:hidden;pointer-events:none}
   .entry-title{position:relative;z-index:2;font-family:var(--font-sans);font-weight:800;font-size:clamp(26px,5.6vw,44px);line-height:1.18;letter-spacing:-.01em;color:#fff;max-width:640px;margin:0 0 26px}
   .entry-tap{position:relative;z-index:2;font-family:var(--font-mono);font-size:13px;font-weight:500;color:#8f87b3;letter-spacing:.14em;text-transform:lowercase;margin:0;animation:tapPulse 2s ease-in-out infinite}
-  /* floating love emojis on the entry screen only: each one RISES the
-     full height of the screen on a compositor-driven CSS animation —
-     from below the bottom edge to above the top edge in about 5-8
-     seconds (half of each span's --fd), with a gentle sideways sway
-     on the way up, so the upward travel is unmistakable within a
-     couple of seconds. Negative delays spread them over the screen
-     at first paint. */
+  /* floating love emojis on the entry screen only: soft, dreamy, looping
+     upward. Their positions are set by a wall-clock timer script (not a
+     CSS animation), so the drift keeps moving even in browsers where
+     animations and animation frames stall. */
   .entry{overflow:hidden}
   .entry-emojis{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-  .entry-emojis span{position:absolute;bottom:-70px;line-height:1;opacity:0;color:#ff5da2;
+  .entry-emojis span{position:absolute;bottom:-64px;line-height:1;opacity:0;color:#ff5da2;
     filter:drop-shadow(0 6px 16px rgba(255,45,149,.55)) drop-shadow(0 0 22px rgba(255,93,162,.35));
-    will-change:transform,opacity;
-    animation:emojiRise calc(var(--fd) * .5) linear infinite;
-    animation-delay:var(--fdel)}
-  @keyframes emojiRise{
-    0%{transform:translate3d(0,0,0) rotate(-7deg) scale(.96);opacity:0}
-    7%{opacity:1}
-    30%{transform:translate3d(calc(var(--fx) * -1),-34vh,0) rotate(4deg) scale(1.02);opacity:1}
-    62%{transform:translate3d(var(--fx),-68vh,0) rotate(-5deg) scale(1.06);opacity:1}
-    88%{opacity:1}
-    100%{transform:translate3d(calc(var(--fx) * -.4),-114vh,0) rotate(9deg) scale(1.1);opacity:0}
-  }
+    will-change:transform,opacity}
   @keyframes tapPulse{0%,100%{opacity:.45}50%{opacity:1}}
 
   /* ============ MAIN SCENE ============ */
@@ -86,73 +75,37 @@
        stall (background tabs, battery saver, screenshot browsers),
        and it stays smooth up to 120 fps where frames do flow. ============ */
   .bouquet-stage{position:relative;z-index:2;width:100%;max-width:780px;margin:clamp(22px,4.5vh,40px) auto 0;
-    padding:clamp(14px,3vh,26px) clamp(6px,1.5vw,16px) clamp(10px,2vh,18px);
-    background:transparent;border:none;box-shadow:none;border-radius:0;
+    border-radius:24px;padding:clamp(14px,3vh,26px) clamp(6px,1.5vw,16px) clamp(10px,2vh,18px);
+    background:
+      radial-gradient(560px 460px at 50% 40%, rgba(88,28,135,.26), transparent 70%),
+      linear-gradient(165deg,#0a0618 0%,#05030f 60%,#030208 100%);
+    border:1px solid rgba(255,255,255,.07);
+    box-shadow:0 40px 90px rgba(2,6,23,.8),0 22px 50px rgba(88,28,135,.30),inset 0 1px 0 rgba(255,255,255,.06);
     overflow:hidden}
-  #bouquetCanvas{display:block;width:100%;margin:0 auto;cursor:pointer;border-radius:8px;touch-action:manipulation}
-  .bouquet-wrap{position:relative;container-type:inline-size}
+  #bouquetCanvas{display:block;width:100%;cursor:pointer;border-radius:8px}
   .spin-hint{margin:8px 0 0;text-align:center;font-family:var(--font-mono);font-size:11.5px;font-weight:500;
     color:#8f87b3;letter-spacing:.1em;transition:opacity .4s ease}
-
-  /* ============ CONTROL BAR: quiet dark pills under the bouquet,
-       gold border + gold text while a toggle is on ============ */
-  #snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1500;display:none}
-  #snowCanvas.on{display:block}
-  .control-bar{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
-    margin:18px auto 0;padding:0 4px}
-  .ctl-btn{cursor:pointer;background:rgba(11,15,26,.88);color:#f3ead3;border:1px solid rgba(148,163,184,.45);
-    font-family:var(--font-mono);font-size:13.5px;font-weight:500;letter-spacing:.02em;
-    padding:10px 20px;border-radius:14px;min-height:46px;white-space:nowrap;touch-action:manipulation;
-    transition:border-color .2s ease,color .2s ease,background .2s ease,transform .12s ease}
-  .ctl-btn:hover{border-color:rgba(216,182,90,.75)}
-  .ctl-btn:active{transform:scale(.97)}
-  .ctl-btn.is-on{color:#e9c766;border-color:#a97e1c;background:rgba(20,18,8,.92)}
-
-  /* fullscreen fallback (browsers with no element Fullscreen API —
-     iPhone Safari, or a frame that refuses the request): the stage
-     itself fills the viewport and the control bar stays pinned
-     below it, so the fullscreen button still fills the screen and
-     can be tapped again to exit */
-  html.fs-fallback{overflow:hidden}
-  /* while the fallback is on, the rest of the page is hidden
-     outright: the fixed stage used to be transparent, so the
-     headline, quote and keepsakes behind it showed THROUGH the
-     bouquet — the photo card and the "read the letter" button
-     rendered across the middle of the flowers. The stage now
-     carries the page's own background, opaque, and everything
-     except the stage and the control bar is visibility-hidden,
-     so nothing behind can overlap the dome. */
-  html.fs-fallback .page{visibility:hidden}
-  html.fs-fallback .bouquet-stage, html.fs-fallback .control-bar{visibility:visible}
-  html.fs-fallback .bouquet-stage{position:fixed;inset:0;z-index:2400;max-width:none;margin:0;
-    border-radius:0;border:0;display:flex;flex-direction:column;justify-content:center;
-    background:
-      radial-gradient(900px 620px at 50% 34%, rgba(88,28,135,.20), transparent 62%),
-      radial-gradient(700px 480px at 84% 8%, rgba(219,39,119,.07), transparent 60%),
-      linear-gradient(180deg,var(--bg) 0%,var(--bg2) 55%,#05030c 100%)}
-  html.fs-fallback .control-bar{position:fixed;left:0;right:0;z-index:2401;margin:0;
-    bottom:calc(14px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
-  /* in the fallback the stage stretches across the whole screen, but the
-     bouquet inside it must stay the normal view's dome, centred: the
-     wrap shrink-wraps the (normal-width) canvas and auto margins centre
-     it on the dome, not the screen */
-  html.fs-fallback .bouquet-wrap{width:fit-content;max-width:100%;margin:0 auto}
 
   .quote{position:relative;z-index:2;display:block;width:100%;font-family:var(--font-mono);font-weight:700;color:var(--pink);
     font-size:clamp(12.5px,2.7vw,15px);line-height:1.75;text-align:center;
     max-width:580px;margin:clamp(24px,4.5vh,38px) auto 0;padding:0 6px;min-height:3.5em;
     text-shadow:0 0 14px rgba(255,93,162,.35)}
+  .credit{position:relative;z-index:2;margin:14px auto 0;text-align:center;font-family:var(--font-mono);
+    font-size:11.5px;font-weight:500;color:var(--muted2);letter-spacing:.03em}
+  .credit a{color:var(--pink-soft);text-decoration:none}
+  .credit a:hover{text-decoration:underline}
+
   /* ============ SECONDARY: photo / letter / song / code ============ */
   .keepsakes{margin-top:52px;width:100%;max-width:600px;border-top:1px solid var(--line);padding-top:30px;
     display:flex;flex-direction:column;align-items:center;gap:22px}
   .keepsake-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:26px;width:100%}
 
-  .polaroid-frame{background:rgba(10,7,22,.96);border:1px solid rgba(233,199,102,.30);border-radius:8px;padding:9px 9px 10px;width:138px;flex:none;cursor:pointer;
+  .polaroid-frame{background:#fff8ee;border-radius:8px;padding:9px 9px 10px;width:138px;flex:none;cursor:pointer;
     transform:rotate(-2.5deg);box-shadow:0 16px 34px rgba(0,0,0,.55);transition:transform .3s ease}
   .polaroid-frame:hover{transform:rotate(-1deg) scale(1.03)}
   .polaroid-frame img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center;border-radius:4px;background:#1a1430}
-  .polaroid-cap{font-family:var(--font-hand);color:#f5efe0;font-size:15.5px;font-weight:600;line-height:1.25;text-align:center;margin:7px 2px 0}
-  .polaroid-label{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#e9c766;text-align:center;margin:0 0 6px;font-family:var(--font-sans)}
+  .polaroid-cap{font-family:var(--font-hand);color:#4a3a35;font-size:15.5px;font-weight:600;line-height:1.25;text-align:center;margin:7px 2px 0}
+  .polaroid-label{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7a5f7d;text-align:center;margin:0 0 6px;font-family:var(--font-sans)}
 
   .side-stack{display:flex;flex-direction:column;gap:14px;align-items:stretch;width:min(320px,92vw)}
   .song-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left}
@@ -179,19 +132,19 @@
   .modal.open{opacity:1;visibility:visible}
   .modal-card{transform:translateY(24px) scale(.97);transition:transform .4s cubic-bezier(.2,1.3,.4,1)}
   .modal.open .modal-card{transform:translateY(0) scale(1)}
-  .modal-close{position:absolute;top:12px;right:12px;width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid rgba(233,199,102,.38);cursor:pointer;
-    background:rgba(18,14,32,.96);color:#f3ead3;font-size:17px;font-weight:800;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.5);z-index:3;padding:0}
-  .lightbox-frame{position:relative;background:rgba(10,7,22,.96);border:1px solid rgba(233,199,102,.30);border-radius:12px;padding:14px 14px 16px;width:min(430px,92vw);box-shadow:0 30px 70px rgba(0,0,0,.65)}
+  .modal-close{position:absolute;top:-12px;right:-12px;width:38px;height:38px;min-height:38px;border-radius:50%;border:0;cursor:pointer;
+    background:#fff3df;color:#4a2c14;font-size:17px;font-weight:800;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.5);z-index:3;padding:0}
+  .lightbox-frame{position:relative;background:#fff8ee;border-radius:12px;padding:14px 14px 16px;width:min(430px,92vw);box-shadow:0 30px 70px rgba(0,0,0,.65)}
   .lightbox-frame img{display:block;width:100%;border-radius:6px;object-fit:cover}
-  .lightbox-frame .cap{font-family:var(--font-hand);font-weight:600;color:#f5efe0;font-size:22px;line-height:1.3;text-align:center;margin:12px 4px 0}
+  .lightbox-frame .cap{font-family:var(--font-hand);font-weight:600;color:#4a3a35;font-size:22px;line-height:1.3;text-align:center;margin:12px 4px 0}
 
-  .letter-modal-card{position:relative;width:min(560px,94vw);max-height:min(78svh,720px);overflow-y:auto;overflow-x:hidden;background:rgba(10,7,22,.96);color:#f5efe0;
-    border:1px solid rgba(233,199,102,.30);border-radius:20px;padding:28px 28px 28px;box-shadow:0 30px 70px rgba(0,0,0,.75);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow-wrap:break-word;word-break:break-word}
-  .letter-modal-card::before{content:"";position:sticky;display:block;top:-28px;margin:-28px -28px 20px;height:3px;border-radius:20px 20px 0 0;
-    background:linear-gradient(90deg,transparent,rgba(233,199,102,.75) 30%,rgba(255,93,162,.55) 70%,transparent)}
-  .letter-modal-card .dear{font-family:var(--font-hand);font-weight:700;font-size:32px;color:#e9c766;margin:2px 52px 10px 0}
-  .letter-modal-card p{line-height:1.78;font-size:16px;font-weight:500;margin:0 0 13px;color:#ece8f5;hanging-punctuation:first;overflow-wrap:break-word}
-  .letter-modal-card .sign{font-family:var(--font-hand);font-weight:700;font-size:27px;color:#e9c766;text-align:right;margin-top:8px}
+  .letter-modal-card{position:relative;width:min(560px,94vw);max-height:min(78svh,720px);overflow-y:auto;background:#fff8ee;color:#3a2e2a;
+    border-radius:8px 20px 20px 20px;padding:34px 30px 28px;box-shadow:0 30px 70px rgba(0,0,0,.65)}
+  .letter-modal-card::before{content:"";position:sticky;display:block;top:-34px;margin:-34px -30px 20px;height:7px;border-radius:20px 20px 0 0;
+    background:repeating-linear-gradient(90deg,#f9a8c9 0 18px,#fff8ee 18px 28px,#c4b0f5 28px 46px,#fff8ee 46px 56px)}
+  .letter-modal-card .dear{font-family:var(--font-hand);font-weight:700;font-size:32px;color:#b45a7d;margin:2px 0 10px}
+  .letter-modal-card p{line-height:1.78;font-size:16px;font-weight:500;margin:0 0 13px;color:#4a3a35;hanging-punctuation:first}
+  .letter-modal-card .sign{font-family:var(--font-hand);font-weight:700;font-size:27px;color:#b45a7d;text-align:right;margin-top:8px}
 
   /* No prefers-reduced-motion freeze on this page, on purpose: the
      owner wants the bouquet, the typing, the emojis and the particles

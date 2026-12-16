@@ -4,8 +4,8 @@
        27 flowers on a dome (8 roses, 5 daisies/asters, 5 sakura,
        4 tulips, 3 lilies, 2 sunflowers) plus 3 round hydrangea
        clusters, leaves, lavender, eucalyptus and baby's breath,
-       over a paper wrap cone with printed hearts, tissue paper and
-       a swinging tag — projected
+       over a paper wrap cone with printed hearts, tissue paper, a
+       ribbon with a bow, swaying tails and a swinging tag — projected
        with perspective into a character grid with a z-buffer and
        per-cell lighting, painted on canvas. Flowers bloom one by one
        (ease-out-back, staggered like the program), then the whole
@@ -25,9 +25,13 @@
   var hintEl = document.getElementById('spinHint');
   if(!canvas || !stage) return;
   var ctx = canvas.getContext('2d');
-  /* This page's motion — spin, bloom, typing, falling hearts,
-     drifting petals, fireflies — always runs: nothing here reads
-     prefers-reduced-motion (see the note in the stylesheet). */
+  /* Deliberately NOT read from matchMedia: this page's motion — spin,
+     bloom, typing, falling hearts, drifting petals, fireflies — must
+     run even when the browser reports prefers-reduced-motion. When
+     this flag followed that setting, every browser reporting it got
+     exactly one painted frame and a pre-printed message: the loop
+     never started, so nothing ever moved. It stays false, always. */
+  var reduceMotion = false;
 
   /* ---------- xterm 256-colour palette -> css rgb ---------- */
   var RGB = [];
@@ -64,16 +68,16 @@
   }
 
   /* ---------- constants, straight from bouqet.py ---------- */
-  var SPIN_SPEED = 0.55, TILT = 0.15, CAM_DIST = 4.0, TYPE_CPS = 18.0;
-  var NUM_HEARTS = 22, NUM_PETALS = 30;
+  var SPIN_SPEED = 0.55, TILT = 0.30, CAM_DIST = 4.0, TYPE_CPS = 18.0;
+  var NUM_HEARTS = 16, NUM_PETALS = 26;
   var HEART_CH = '♥';
   var SHADE = '.:-=+*%@', PETAL_SHADE = '.:+*#%', CORE_SHADE = '.:-=+*';
   var PETAL_CHARS = [',', "'", '`', '.'];
-  var PIVOT_Y = 0.22, INV_2PI = 1 / (2 * Math.PI), AMBIENT = 0.34;
+  var PIVOT_Y = 0.22, TOP_Y = 1.06, INV_2PI = 1 / (2 * Math.PI), AMBIENT = 0.34;
   var LX = -0.45, LY = 0.6, LZ = 0.66;
   (function(){ var n = Math.sqrt(LX*LX + LY*LY + LZ*LZ); LX /= n; LY /= n; LZ /= n; })();
   var CEN = [0, 0.14, 0], DOME = 0.68, CORE_R = 0.50, NECK = [0, -0.10, 0], STEM_CUT = 0.24;
-  var Y0 = -0.80, Y1 = 0.34, R0 = 0.04, R1 = 0.52, KC = (R1 - R0) / (Y1 - Y0), BY = -0.30;
+  var Y0 = -0.30, Y1 = 0.30, R0 = 0.05, R1 = 0.44, KC = (R1 - R0) / (Y1 - Y0), BY = -0.06;
   var ROSE = 0, SUN = 1, DAISY = 2, SAKURA = 3, LILY = 4, TULIP = 5, HYDRA = 6;
   var RADIAL = [1.0, 0.99, 0.98, 1.0, 1.04, 1.10, 0.96];
   var NTAB = 96;
@@ -90,10 +94,10 @@
   var TULIP_PURPLE = [54,91,97,134,140,183], BLUE = [61,68,69,75,111,117,153];
   var LAVENDER = [54,55,97,98,134,140,183], GREENS = [22,28,28,34,35,71,77,114];
   var EUCALYPTUS = [22,28,29,35,65,72,107,108,114], CORE_GREEN = [22,22,23,28,29,34];
-  var PAPER_PINK = [168,174,211,211,217,217,224], PAPER_LAV = [168,174,183,211,217,224];
-  var PAPER_CREAM = [211,217,218,224,225,230], TISSUE = [138,175,181,218,224,225,231];
-  var TISSUE_LAV = [97,103,140,147,183,189,225];
-  var HEART_PRINT = [197,204,211,218], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
+  var PAPER_PINK = [95,132,168,174,211,217,224], PAPER_LAV = [97,103,140,146,183,189,225];
+  var PAPER_CREAM = [101,137,144,180,187,223,230,231], TISSUE = [138,175,181,218,224,225,231];
+  var TISSUE_LAV = [97,103,140,147,183,189,225], RIBBON = [52,88,124,160,197,204,217,231];
+  var HEART_PRINT = [89,125,161,197], TWINE = [94,137,180,223], TAG_PAL = [137,180,187,223,230,231];
   var CUT_END = [151,187,230], HEART_COLORS = [161,197,204,205,211,218], PETAL_COLORS = [175,211,217,218,224,225];
 
   var SPEC = [];
@@ -253,36 +257,9 @@
         }
         return;
       }
-      /* the stagger is kept tight on purpose: the whole dome is
-         fully bloomed in about a second and a half, so the bouquet
-         never sits half-formed — on a phone the old wide stagger
-         left the top flowers missing for seconds, and the dome
-         read as a lopsided blob with the lavender poking above it */
       flowers.push(new Flower(kind, pos, axis, pal, R, rnd.uniform(0, 6.28),
-                              0.12 + rank * 0.028 + rnd.uniform(0, 0.05)));
+                              0.45 + rank * 0.085 + rnd.uniform(0, 0.12)));
     });
-
-    /* crown cap: a dense shell of extra flower points over the
-       dome's top, where the flower discs are thinnest. The discs
-       sit on a 0.68 sphere, so their tops curve away from the
-       silhouette's crown and the top rows held only a few disc
-       edges — a sparse dotted crown over the dense middle, at
-       every density. These points sit on a 0.845 sphere (inside
-       the 0.88 silhouette ellipse at every spin angle), sampled
-       on a golden spiral over the cap (elevation above ~60
-       degrees), each in a flower palette, so the crown is packed
-       flower texture all the way to its top arc. */
-    var CAP_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK, ROSE_LAV];
-    var nCap = n1(340);
-    for(i=0;i<nCap;i++){
-      var yyC = 1.0 - 0.5 * (i + 0.5) / nCap;
-      var rrC = Math.sqrt(Math.max(0, 1.0 - yyC * yyC));
-      var thC = i * 2.399963 + rnd.uniform(0, 0.35);
-      var dC = [rrC * Math.cos(thC), yyC, rrC * Math.sin(thC)];
-      var qC = vadd(CEN, dC, 0.845 * rnd.uniform(0.97, 1.0));
-      P(qC[0], qC[1], qC[2], dC[0], dC[1], dC[2], CAP_PALS[i % CAP_PALS.length],
-        rnd.uniform(-0.06, 0.10), true, null, 0);
-    }
 
     /* eucalyptus sprays with little leaves */
     function leaf(q, e, f, ln, wd, tone){
@@ -345,16 +322,13 @@
       }
     }
 
-    /* lavender sprigs — kept tucked into the dome: the tips end at
-       or below the dome's own silhouette, so no thin dotted sprig
-       streaks float above the flowers the way they did when the
-       sprigs reached past the top of the dome */
+    /* lavender sprigs */
     for(i=0;i<7;i++){
       var azL = i / 7 * twoPi + rnd.uniform(-0.3, 0.3);
-      var el = (42 + rnd.uniform(0, 26)) * Math.PI / 180;
+      var el = (48 + rnd.uniform(0, 32)) * Math.PI / 180;
       var dL = [Math.cos(el) * Math.cos(azL), Math.sin(el), Math.cos(el) * Math.sin(azL)];
       var bL = basis(dL), bu = bL[0], bv = bL[1];
-      var rEnd = rnd.uniform(0.76, 0.85);
+      var rEnd = rnd.uniform(0.95, 1.07);
       var nStem = n1(14);
       for(j=0;j<nStem;j++){
         var qL = vadd(CEN, dL, 0.45 + (rEnd * 0.78 - 0.45) * j / (nStem - 1));
@@ -372,13 +346,12 @@
       }
     }
 
-    /* the paper wrap cone — dense and bright, so its cone shape
-       reads clearly against the dark stage */
-    var rings = n1(64);
+    /* the paper wrap cone */
+    var rings = n1(52);
     for(i=0;i<rings;i++){
       var tw = i / (rings - 1);
       var rw = R0 + (R1 - R0) * tw;
-      var cnt = Math.max(10, Math.floor(230 * rw * K));
+      var cnt = Math.max(10, Math.floor(170 * rw * K));
       for(j=0;j<cnt;j++){
         var ph = (j + rnd.random() * 0.9) / cnt * twoPi;
         var cw = Math.cos(ph), sw = Math.sin(ph);
@@ -387,12 +360,12 @@
         if(cuff) rrw *= 1.0 + 0.08 * (tw - 0.9) / 0.1;
         var yw = Y0 + (Y1 - Y0) * tw + 0.045 * (Math.abs(Math.sin(5 * ph + 0.3)) - 0.55) * Math.pow(tw, 4);
         var dw = fmod1(ph - (0.7 + 2.1 * tw) + Math.PI + twoPi) - Math.PI;
-        var toneW = 0.30 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.06 * (1 - tw);
+        var toneW = 0.30 + 0.17 * Math.cos(7 * ph + 1.3 * tw) - 0.14 * (1 - tw);
         var palW;
-        if(cuff){ palW = PAPER_PINK; toneW += 0.10; }
-        else if(Math.abs(dw) < 0.38){
+        if(cuff){ palW = PAPER_CREAM; toneW += 0.10; }
+        else if(Math.abs(dw) < 0.55){
           palW = PAPER_LAV;
-          if(Math.abs(Math.abs(dw) - 0.38) < 0.05) toneW += 0.30;
+          if(Math.abs(Math.abs(dw) - 0.55) < 0.05) toneW += 0.30;
         } else palW = PAPER_PINK;
         var nw = norm([cw, -KC, sw]);
         P(rrw * cw, yw, rrw * sw, nw[0], nw[1], nw[2], palW, toneW, true, null, 0);
@@ -403,7 +376,7 @@
     for(k=0;k<7;k++){
       var th2 = 0.14 + 0.11 * k;
       var rh = R0 + (R1 - R0) * th2;
-      var cntH = Math.max(5, Math.floor(rh * 22 * K));
+      var cntH = Math.max(5, Math.floor(rh * 17 * K));
       for(j=0;j<cntH;j++){
         var phH = (j + 0.5 * (k % 2)) / cntH * twoPi;
         var dH = fmod1(phH - (0.7 + 2.1 * th2) + Math.PI + twoPi) - Math.PI;
@@ -411,7 +384,7 @@
         var cH = Math.cos(phH), sH = Math.sin(phH);
         var rrH = rh * (1.0 + 0.05 * (0.3 + 0.7 * th2) * Math.sin(7 * phH + 1.3 * th2)) * 1.012;
         var nH = norm([cH, -KC, sH]);
-        P(rrH * cH, Y0 + (Y1 - Y0) * th2, rrH * sH, nH[0], nH[1], nH[2], HEART_PRINT, 0.55, false, HEART_CH, 0.03);
+        P(rrH * cH, Y0 + (Y1 - Y0) * th2, rrH * sH, nH[0], nH[1], nH[2], HEART_PRINT, 0.30, false, HEART_CH, 0.03);
       }
     }
 
@@ -437,12 +410,57 @@
     collar(0.24, 0.45, 0.34, 0.66, 18, 120, TISSUE, 0.07, 0.07, 0.4);
     collar(0.24, 0.56, 0.32, 0.50, 14, 100, TISSUE_LAV, 0.06, 0.06, 2.0);
 
+    /* ribbon band around the cone */
+    var br = coneR(BY) + 0.012;
+    var nbBand = n1(110);
+    for(j=0;j<nbBand;j++){
+      var phB = j / nbBand * twoPi;
+      var cB = Math.cos(phB), sB = Math.sin(phB);
+      [-0.016, -0.005, 0.005, 0.016].forEach(function(dy){
+        var rrB = br + KC * dy;
+        P(rrB * cB, BY + dy, rrB * sB, cB, -0.1, sB, RIBBON,
+          0.28 + 0.12 * Math.sin(3 * phB) + (dy === 0.005 ? 0.12 : 0), true, null, 0);
+      });
+    }
+
+    /* the bow: two loops and a knot, on the front of the cone */
+    var k0y = BY, k0z = coneR(BY) + 0.03;
+    var e1 = [1, 0, 0], e2 = norm([0, 1, KC]), nB = norm([0, -KC, 1]);
+    function bowPt(xx, yy, h){
+      return [xx * e1[0] + yy * e2[0] + nB[0] * h,
+              k0y + xx * e1[1] + yy * e2[1] + nB[1] * h,
+              k0z + xx * e1[2] + yy * e2[2] + nB[2] * h];
+    }
+    var BL = 0.20, BW = 0.075;
+    var nuB = n1(24), nvB = n1(9);
+    [-1, 1].forEach(function(sideS){
+      var alpha = 0.42;
+      var dx2 = sideS * Math.cos(alpha), dy2 = Math.sin(alpha);
+      var px2 = -dy2, py2 = dx2;
+      for(var iu=0; iu<nuB; iu++){
+        var uu = 0.06 + 0.94 * iu / (nuB - 1);
+        var wv = BW * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(uu, 0.8))), 0.8) * Math.min(1, 0.35 + uu * 1.2);
+        for(var iv=0; iv<nvB; iv++){
+          var vv = iv / (nvB - 1) * 2 - 1;
+          var xx = dx2 * BL * uu + px2 * wv * vv;
+          var yy = dy2 * BL * uu + py2 * wv * vv;
+          var toneB = 0.26 - 0.34 * (1 - Math.abs(vv)) * Math.sin(Math.PI * uu) + (Math.abs(vv) > 0.8 ? 0.10 : 0);
+          var pb = bowPt(xx, yy, 0.010);
+          P(pb[0], pb[1], pb[2], nB[0], nB[1], nB[2], RIBBON, toneB, true, null, 0.01);
+        }
+      }
+    });
+    for(i=0;i<6;i++) for(j=0;j<6;j++){
+      var pk = bowPt((i / 5 * 2 - 1) * 0.030, (j / 5 * 2 - 1) * 0.026, 0.020);
+      P(pk[0], pk[1], pk[2], nB[0], nB[1], nB[2], RIBBON, 0.40 - 0.08 * j / 5, true, null, 0.02);
+    }
+
     /* cut stem ends fanning out below the wrap, and the twine rings */
     for(i=0;i<9;i++){
       var aS = i / 9 * twoPi + rnd.uniform(-0.2, 0.2);
       var caS = Math.cos(aS), saS = Math.sin(aS);
       var spread = rnd.uniform(0.02, 0.07);
-      var ey = -0.87 - rnd.uniform(0, 0.03);
+      var ey = -0.56 - rnd.uniform(0, 0.03);
       var nsS = n1(26);
       for(j=0;j<nsS;j++){
         var tS = j / (nsS - 1);
@@ -451,7 +469,7 @@
       }
       P(spread * caS, ey, spread * saS, caS, -1, saS, CUT_END, 0.2, true, 'o', 0.01);
     }
-    [-0.825, -0.84].forEach(function(yy){
+    [-0.43, -0.445].forEach(function(yy){
       for(j=0;j<24;j++){
         var phT = j / 24 * twoPi;
         P(0.055 * Math.cos(phT), yy, 0.055 * Math.sin(phT), Math.cos(phT), 0, Math.sin(phT), TWINE, 0.25, true, null, 0.02);
@@ -486,23 +504,43 @@
     return { pts: pts, flowers: flowers, babies: babies, sparkles: sparkles, flies: flies, stars: stars, K: K };
   }
 
-  /* ================= dynamic_points: the little tag swinging on
-       its string === */
-  /* the dynamic points are rebuilt every frame; they write into a
-     reused object pool instead of allocating hundreds of fresh
-     objects per frame, which was a steady source of GC jank on
-     phones */
-  var dynPool = [], dynLen = 0;
+  /* ================= dynamic_points: swaying ribbon tails + cords,
+       and the little tag swinging on its string ================= */
   function dynamicPoints(t, K){
-    dynLen = 0;
+    var out = [];
     function P(x, y, z, nx, ny, nz, pal, tone, two, ov, zb){
-      var o = dynPool[dynLen];
-      if(!o){ o = {}; dynPool[dynLen] = o; }
-      dynLen++;
-      o.x = x; o.y = y; o.z = z; o.nx = nx; o.ny = ny; o.nz = nz; o.pal = pal;
-      o.tone = tone || 0; o.two = two !== false; o.ov = ov || null; o.zb = zb || 0;
+      out.push({x:x, y:y, z:z, nx:nx, ny:ny, nz:nz, pal:pal, tone:tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
     }
     var i, j;
+    var nu = Math.max(8, Math.floor(24 * K)), nv = Math.max(3, Math.floor(5 * K));
+    [-1, 1].forEach(function(sideS){
+      for(i=0;i<nu;i++){
+        var u = i / (nu - 1);
+        var sway = 0.035 * Math.sin(t * 1.7 + sideS * 0.9 + u * 2.0) * u;
+        var xo = sideS * (0.040 + 0.065 * u) + sway;
+        var y = BY - 0.045 - 0.30 * u;
+        for(j=0;j<nv;j++){
+          var v = j / (nv - 1) * 2 - 1;
+          if(u > 1 - 0.14 * (1 - Math.abs(v))) continue;
+          var oc = onCone(xo + 0.020 * v, y, 0.016);
+          P(oc[0], y, oc[1], oc[2][0], oc[2][1], oc[2][2], RIBBON,
+            0.28 + 0.2 * Math.sin(5 * u + sideS) + 0.08 * (1 - Math.abs(v)), true, null, 0.015);
+        }
+      }
+    });
+    var nc = Math.max(14, Math.floor(28 * K));
+    for(k=0;k<4;k++){
+      var sideC = k % 2 === 0 ? -1 : 1;
+      var ph0 = k * 1.3;
+      for(i=0;i<nc;i++){
+        var uc = i / (nc - 1);
+        var swayC = 0.03 * Math.sin(t * 1.9 + k) * uc;
+        var xoC = sideC * (0.050 + 0.05 * uc + 0.012 * k) + 0.016 * Math.sin(uc * Math.PI * 7 + ph0) * (0.3 + uc) + swayC;
+        var yC = BY - 0.05 - (0.20 + 0.03 * k) * uc;
+        var ocC = onCone(xoC, yC, 0.018 + 0.018 * Math.cos(uc * Math.PI * 7 + ph0) * uc);
+        P(ocC[0], yC, ocC[1], ocC[2][0], ocC[2][1], ocC[2][2], RIBBON, 0.32 + 0.2 * Math.cos(uc * 20 + k), true, null, 0.02);
+      }
+    }
     var th = 0.16 * Math.sin(t * 1.25);
     var ax = Math.sin(th), ay = -Math.cos(th);
     var px = Math.cos(th), py = Math.sin(th);
@@ -524,7 +562,7 @@
     }
     var ocH = onCone(tx + ax * hh, ty + ay * hh, 0.046);
     P(ocH[0], ty + ay * hh, ocH[1], ocH[2][0], ocH[2][1], ocH[2][2], HEART_PRINT, 0.5, false, HEART_CH, 0.06);
-    return dynLen;
+    return out;
   }
   var k; /* (loop var shared with dynamicPoints above) */
 
@@ -585,8 +623,8 @@
     }
   }
 
-  function drawPoints(list, n){
-    if(n === undefined) n = list.length;
+  function drawPoints(list){
+    var n = list.length;
     for(var i=0;i<n;i++){
       var pt = list[i];
       var xr = pt.x * cam.ca - pt.z * cam.sa;
@@ -755,378 +793,6 @@
     }
   }
 
-  /* ================= dome silhouette enforcement =================
-     The dome's outline is guaranteed BY CONSTRUCTION, not filtered
-     out of the 3D scatter afterwards:
-       1. paintDomeBase (below) lays a SOLID silhouette first, every
-          frame after the bloom: every cell inside the bouquet
-          silhouette (dome arc on top, tucked underside, then the
-          wrap cone to its tip — see silHalfW) is filled with a
-          dense character and colour from a deterministic per-cell
-          pattern, at a z below every real scene point. The top
-          edge of that fill IS the dome's arc, so the crown is one
-          solid rounded arc at HD, 4K and 8K alike, and the cone
-          is guaranteed by the matching paper fill beside it.
-       2. The 3D scene is drawn over the base — real points always
-          win the z-test against it, so the bouquet keeps its real
-          texture, and the flowers rotate INSIDE the silhouette.
-       3. enforceSilhouette then ERASES every bouquet cell outside
-          that silhouette: lavender tips, eucalyptus and leaf
-          points, edge-on flower discs, baby's breath, sparkles —
-          whatever the spin swings past the bouquet's edge is
-          clipped.
-       4. guaranteeDome re-checks every cell inside the ellipse and
-          rewrites any cell the scatter left empty, showing a sky
-          star, or carrying a faint glyph from the same pattern, so
-          no gap, dotted row or '=' streak can survive in the dome.
-     The ellipse is the projection of the dome's centre, which sits
-     on the spin axis, so the silhouette is identical at every spin
-     angle: no flat sides, no flat bottom, no lopsided outline.
-     Background stars (z far below zero) are exempt from the erase:
-     they are sky, not bouquet. After the falling hearts and petals
-     are plotted (in front of everything, at z = 1e6), repairCrown
-     restamps any crown cell they overwrote, and a final pass,
-     cleanSky, erases anything that is not a sky star from the rows
-     above the dome's top edge, over the dome's span. */
-  /* the bouquet silhouette, in world units: the half-width of the
-     whole bouquet at a normalised height dyN (0 = dome centre,
-     -1 = dome top, +1 = the old ellipse's bottom). Above the
-     shoulder (dyN <= 0.10) it is the dome ellipse's own arc. Below
-     the shoulder the outline TUCKS IN along a smooth underside
-     curve and lands on the paper wrap cone, then follows the cone
-     down to its tip; below the tip a narrow corridor remains for
-     the cut stem ends, the twine and the swinging tag. The
-     full ellipse this replaces ran flower texture down both sides
-     of the cone to below the cone's own tip, so the settled
-     bouquet read as a round ball with a V notch where the cone
-     should have been: the cone (radius <= 0.52, tip at Y0) is
-     narrower than the 0.88 ball at every height and could never
-     emerge from inside it. This profile is a pure function of
-     height — the dome centre sits on the spin axis and the cone
-     is a surface of revolution — so the outline is identical at
-     every spin angle, spinning or paused. */
-  var TIP_DYN = (CEN[1] - Y0) / 0.88; /* dyN of the cone tip: 1.068 */
-  function silHalfW(dyN){
-    if(dyN <= 0.10){
-      var q = 1 - dyN * dyN;
-      return q > 0 ? 0.88 * Math.sqrt(q) : 0;
-    }
-    var yw = CEN[1] - 0.88 * dyN;
-    if(yw >= Y0){
-      /* the underside tucks in FAST — the blend from the dome's
-         shoulder to the cone's own width completes by dyN 0.34,
-         not at the tip. The old blend spread the tuck over the
-         cone's whole length, so the silhouette stayed wide and
-         flower-filled almost to the tip and the paper cone never
-         emerged: the settled bouquet read as a ball over a thin
-         stem column. Now the outline lands on the cone early and
-         then follows coneR down the cone's full length, so the
-         long pink paper cone — tapering to its tip — IS the
-         outline for most of its length, at every spin angle. */
-      var t = clamp((dyN - 0.10) / 0.24, 0, 1);
-      var coneW = coneR(yw) + 0.05;
-      var shoulderW = 0.88 * Math.sqrt(1 - 0.10 * 0.10);
-      var u = 1 - t;
-      return coneW + (shoulderW - coneW) * u * u;
-    }
-    return 0.16;
-  }
-    function domeGeom(){
-    var xrC = CEN[0] * cam.ca - CEN[2] * cam.sa;
-    var zrC = CEN[0] * cam.sa + CEN[2] * cam.ca;
-    var ypC = CEN[1] - PIVOT_Y;
-    var ytC = ypC * cam.ct - zrC * cam.st;
-    var ztC = ypC * cam.st + zrC * cam.ct;
-    var fC = CAM_DIST / (CAM_DIST - ztC);
-    return { fx: cam.cx + xrC * fC * cam.sxs, fy: cam.cy - ytC * fC * scale,
-             rx: 0.88 * fC * cam.sxs, ry: 0.88 * fC * scale };
-  }
-  function enforceSilhouette(){
-    var g = domeGeom();
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      var half = silHalfW(dyN) * (g.rx / 0.88);
-      /* the crown gets almost no slack: a stray lavender tip or
-         sparkle sitting a cell past the arc is exactly the dotted
-         fringe that used to stand above the dome's top edge */
-      var slack = dyN < -0.55 ? 0.15 : 0.6;
-      for(var col = 0; col < cols; col++){
-        var idx = row * cols + col;
-        if(chars[idx] === 32) continue;
-        if(zbuf[idx] < -10) continue; /* a background star: not bouquet */
-        if(Math.abs(col + 0.5 - g.fx) > half + slack){
-          chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
-        }
-      }
-    }
-  }
-  /* ================= the dome silhouette, by construction =================
-     DOME_PALS / domePattern: a deterministic per-cell flower
-     texture — solid glyphs only ('%', '*', '#', '+', '@'; never
-     '.', ':', '-', '=' or the petal specks, whose faintness is
-     exactly what read as dotted scatter on the crown), each cell
-     coloured from a real flower palette at a healthy brightness.
-     The same (row, col) always yields the same glyph and colour,
-     so the fill is stable from frame to frame — no shimmer.
-     inDomeFill is the flower fill region: the dome ellipse down
-     to its shoulder, then the tucked underside shoulders down to
-     the cone tip — never the cone's own core, which the paper
-     fill (inConeFill) guarantees instead, so the dome sits ON
-     the wrap cone instead of swallowing it. */
-  var DOME_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK, ROSE_LAV, ASTER, SUN_PETAL, TULIP_PINK];
-  /* one deterministic per-cell hash shared by every pattern
-     below: the same (row, col, seed) always yields the same
-     three unit values, so each pattern fill is stable from
-     frame to frame — no shimmer */
-  function cellHash(row, col, rSeed, cSeed){
-    var h = Math.imul(row + rSeed, 374761393) + Math.imul(col + cSeed, 668265263);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    h ^= h >>> 16;
-    return [(h >>> 0) / 4294967296, ((h >>> 8) & 1023) / 1024, ((h >>> 20) & 255) / 256];
-  }
-  function domePattern(row, col){
-    var hs = cellHash(row, col, 101, 57);
-    var u = hs[0], u2 = hs[1], u3 = hs[2];
-    var ch = u < 0.42 ? 37 : (u < 0.66 ? 42 : (u < 0.82 ? 35 : (u < 0.93 ? 43 : 64)));
-    var pal = DOME_PALS[Math.floor(u2 * DOME_PALS.length) % DOME_PALS.length];
-    return [ch, palAt(0.50 + 0.44 * u3, pal)];
-  }
-  function inDomeFill(dxN, dyN){
-    if(dyN <= 0.10) return dxN * dxN + dyN * dyN <= 0.999;
-    if(dyN > TIP_DYN) return false;
-    var dxW = dxN * 0.88;
-    if(Math.abs(dxW) > silHalfW(dyN)) return false;
-    /* the underside shoulders take the flower fill; the core,
-       where the wrap cone runs, is left to the paper fill */
-    return Math.abs(dxW) > coneR(CEN[1] - 0.88 * dyN) + 0.02;
-  }
-  /* the paper wrap's guaranteed region: the cone's own trapezoid,
-     from just below the dome's equator to just past its tip.
-     paintConeBase lays a paper-pattern base here and
-     guaranteeCone re-fills any gap, so the cone is solid in the
-     settled state every frame, not only mid-bloom. */
-  function inConeFill(dxN, dyN){
-    var yw = CEN[1] - 0.88 * dyN;
-    if(yw > 0.10 || yw < Y0 - 0.02) return false;
-    return Math.abs(dxN * 0.88) <= coneR(Math.max(yw, Y0)) + 0.055;
-  }
-  /* the paper pattern: same deterministic per-cell hash as the
-     dome pattern, coloured from the wrap's own palettes (mostly
-     the pink, some cream and lavender), so a filled cell is
-     indistinguishable from the cone's real paper points */
-  var CONE_PALS = [PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_PINK, PAPER_LAV, PAPER_PINK];
-  function conePattern(row, col){
-    var hs = cellHash(row, col, 313, 149);
-    var u = hs[0], u2 = hs[1], u3 = hs[2];
-    var ch = u < 0.42 ? 37 : (u < 0.66 ? 42 : (u < 0.82 ? 35 : (u < 0.93 ? 43 : 64)));
-    var pal = CONE_PALS[Math.floor(u2 * CONE_PALS.length) % CONE_PALS.length];
-    return [ch, palAt(0.55 + 0.42 * u3, pal)];
-  }
-  /* the crown pattern: the dome pattern restricted to its
-     densest glyphs and brightest flower colours, used for the
-     top band of the dome, where even a solid glyph in a dark
-     colour (a deep green, a sunflower centre) reads as a gap
-     against the black sky */
-  var CROWN_PALS = [ROSE_RED, ROSE_BLUSH, SAKURA_PAL, ROSE_PEACH, DAISY_WHITE, ROSE_CORAL, LILY_PINK];
-  function crownPattern(row, col){
-    var hs = cellHash(row, col, 101, 57);
-    var u = hs[0], u2 = hs[1], u3 = hs[2];
-    var ch = u < 0.45 ? 64 : (u < 0.75 ? 37 : (u < 0.92 ? 35 : 42));
-    var pal = CROWN_PALS[Math.floor(u2 * CROWN_PALS.length) % CROWN_PALS.length];
-    return [ch, palAt(0.62 + 0.36 * u3, pal)];
-  }
-  /* perceived brightness of a palette colour, from the engine's
-     own RGB table, computed once and cached */
-  var LUMTAB = null;
-  function lumOf(idx){
-    if(!LUMTAB){
-      LUMTAB = [];
-      for(var j = 0; j < RGB.length; j++){
-        var m = /(\d+),(\d+),(\d+)/.exec(RGB[j]);
-        LUMTAB.push(m ? (0.299 * (+m[1]) + 0.587 * (+m[2]) + 0.114 * (+m[3])) : 255);
-      }
-    }
-    return LUMTAB[idx] || 0;
-  }
-  /* step 1: the solid silhouette, painted before anything else in
-     the bouquet. Its z (-5) sits above the sky stars (-80) and
-     below every real scene point (zt is within about +/-1.2), so
-     the whole 3D scene draws over it and only the cells the
-     scatter cannot reach keep the pattern — above all the crown
-     rows, where the flower discs curve away from the silhouette
-     and used to leave a sparse dotted arc. */
-  function paintDomeBase(){
-    var g = domeGeom();
-    var r0 = Math.max(0, Math.floor(g.fy - g.ry) - 1), r1 = Math.min(rows, Math.ceil(g.fy + g.ry) + 1);
-    var c0 = Math.max(0, Math.floor(g.fx - g.rx) - 1), c1 = Math.min(cols, Math.ceil(g.fx + g.rx) + 1);
-    for(var row = r0; row < r1; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      for(var col = c0; col < c1; col++){
-        var dxN = (col + 0.5 - g.fx) / g.rx;
-        if(!inDomeFill(dxN, dyN)) continue;
-        var idx = row * cols + col;
-        var pat = dyN < -0.5 ? crownPattern(row, col) : domePattern(row, col);
-        chars[idx] = pat[0];
-        colors[idx] = pat[1];
-        zbuf[idx] = -5;
-      }
-    }
-  }
-  /* the same solid base for the paper wrap, painted right after
-     the dome base (so the paper wins the thin rim where the two
-     regions overlap): every cell of the cone's trapezoid gets a
-     paper character at the same z, under every real cone point,
-     so the cone reads solid even where its own points thin out
-     toward the tip */
-  function paintConeBase(){
-    var g = domeGeom();
-    /* the long cone's tip sits at fy + TIP_DYN * ry, BELOW the old
-       ellipse's bottom (fy + ry), so the row range extends past it */
-    var r0 = Math.max(0, Math.floor(g.fy - g.ry) - 1), r1 = Math.min(rows, Math.ceil(g.fy + g.ry * (TIP_DYN + 0.08)) + 1);
-    var c0 = Math.max(0, Math.floor(g.fx - g.rx) - 1), c1 = Math.min(cols, Math.ceil(g.fx + g.rx) + 1);
-    for(var row = r0; row < r1; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      for(var col = c0; col < c1; col++){
-        var dxN = (col + 0.5 - g.fx) / g.rx;
-        if(!inConeFill(dxN, dyN)) continue;
-        var idx = row * cols + col;
-        var pat = conePattern(row, col);
-        chars[idx] = pat[0];
-        colors[idx] = pat[1];
-        zbuf[idx] = -5;
-      }
-    }
-  }
-  /* step 4: the guarantee. Every cell in the fill region must end
-     the frame as a solid flower cell: a real solid bouquet glyph
-     stays exactly as drawn; a faint glyph ('.', ':', ';', '-',
-     '=', ',', quotes, specks — the characters that made even a
-     gap-free row read as dotted scatter, and whose horizontal
-     runs were the '=====' streaks) is upgraded to a solid glyph
-     in its OWN colour; an empty cell or a sky star showing
-     through takes the pattern's glyph and colour. After this
-     pass the dome's top edge is the ellipse's own arc, solid
-     across, at every spin angle. */
-  function guaranteeDome(){
-    var g = domeGeom();
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN < -1.02 || dyN > TIP_DYN + 0.02) continue;
-      for(var col = 0; col < cols; col++){
-        var dxN = (col + 0.5 - g.fx) / g.rx;
-        if(!inDomeFill(dxN, dyN)) continue;
-        var idx = row * cols + col;
-        var ch = chars[idx];
-        var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
-                     ch === 44 || ch === 39 || ch === 96 || ch === 183);
-        var crown = dyN < -0.5;
-        /* in the crown band a cell only counts as solid if it is
-           bright as well as dense: a '%' in a near-black green or
-           a dark flower centre is a hole to the eye, and the peak
-           rows are only a few cells wide, so one dark cell there
-           breaks the arc. Dark crown cells are rewritten with
-           the bright crown pattern, glyph and colour alike. */
-        if(ch !== 32 && zbuf[idx] > -10 && !faint && !(crown && lumOf(colors[idx]) < 120)) continue;
-        var pat = crown ? crownPattern(row, col) : domePattern(row, col);
-        chars[idx] = pat[0];
-        if(crown || ch === 32 || zbuf[idx] <= -10) colors[idx] = pat[1];
-        if(zbuf[idx] <= -10) zbuf[idx] = -5;
-      }
-    }
-  }
-  /* the cone's guarantee, mirroring guaranteeDome: every cell in
-     the wrap's trapezoid must end the frame as a solid paper
-     cell. A real solid point (a cone point, a stem crossing in
-     front) stays exactly as drawn; a faint
-     glyph is upgraded to a solid one in its own colour; an
-     empty cell, a sky star, or a cell still owned by the dome's
-     pattern base takes the paper pattern. Runs after
-     guaranteeDome, so the paper claims the overlap rim. */
-  function guaranteeCone(){
-    var g = domeGeom();
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN < -0.1 || dyN > TIP_DYN + 0.05) continue;
-      for(var col = 0; col < cols; col++){
-        var dxN = (col + 0.5 - g.fx) / g.rx;
-        if(!inConeFill(dxN, dyN)) continue;
-        var idx = row * cols + col;
-        var ch = chars[idx];
-        var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
-                     ch === 44 || ch === 39 || ch === 96 || ch === 183);
-        var real = ch !== 32 && zbuf[idx] > -10 && zbuf[idx] !== -5;
-        if(real && !faint) continue;
-        var pat = conePattern(row, col);
-        chars[idx] = pat[0];
-        if(!real) colors[idx] = pat[1];
-        if(zbuf[idx] <= -10) zbuf[idx] = -5;
-      }
-    }
-  }
-  /* final crown repair, run AFTER the falling hearts and petals
-     are plotted: those particles are drawn at z = 1e6, in front of
-     everything, so a petal speck or a heart landing on the crown
-     overwrote a solid bright cell at the very end of the frame and
-     the peak still rendered as broken strings even though every
-     earlier pass had left it solid. Any cell in the crown band
-     that is not already a solid bright glyph — empty, a sky star
-     showing through, a faint glyph, a petal speck, a heart, or a
-     dark solid — is restamped with the bright crown pattern, so
-     the peak ends every frame as one solid rounded arc. */
-  function repairCrown(){
-    var g = domeGeom();
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN < -1.03 || dyN > -0.50) continue;
-      for(var col = 0; col < cols; col++){
-        var dxN = (col + 0.5 - g.fx) / g.rx;
-        if(dxN * dxN + dyN * dyN > 0.999) continue;
-        var idx = row * cols + col;
-        var ch = chars[idx];
-        var faint = (ch === 46 || ch === 58 || ch === 59 || ch === 45 || ch === 61 ||
-                     ch === 44 || ch === 39 || ch === 96 || ch === 183 || ch === 9829);
-        if(ch !== 32 && zbuf[idx] > -10 && !faint && lumOf(colors[idx]) >= 120) continue;
-        var pat = crownPattern(row, col);
-        chars[idx] = pat[0];
-        colors[idx] = pat[1];
-        if(zbuf[idx] <= -10) zbuf[idx] = -5;
-      }
-    }
-  }
-  /* last pass of the frame: above the dome's top edge there may be
-     sky stars, and nothing else over the dome's span — no petals,
-     no sparkles, no falling hearts, no stray bouquet cell, whatever
-     drew it or whenever in the frame it was drawn. Level with the
-     crown, a heart or petal speck that landed just past the arc's
-     edge is erased too: the real scene there was already clipped
-     to the silhouette, so a particle at the arc's shoulder reads
-     as a fragment broken off the peak, not as sky. */
-  function cleanSky(){
-    var g = domeGeom();
-    var topRow = Math.floor(g.fy - g.ry);
-    for(var row = 0; row < rows; row++){
-      var dyN = (row + 0.5 - g.fy) / g.ry;
-      if(dyN >= -0.50) break;
-      var half = silHalfW(dyN) * (g.rx / 0.88);
-      for(var col = 0; col < cols; col++){
-        var idx = row * cols + col;
-        var ch = chars[idx];
-        if(ch === 32) continue;
-        if(zbuf[idx] < -10) continue; /* a sky star */
-        if(row < topRow){
-          /* above the peak: within the dome's span, sky stars
-             only — a falling heart here floats over the arc;
-             outside the span it is open sky and stays */
-          if(ch === 9829 && Math.abs((col + 0.5 - g.fx) / g.rx) > 1.05) continue;
-          chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
-        } else if(Math.abs(col + 0.5 - g.fx) > half + 0.15 &&
-                   (ch === 9829 || ch === 44 || ch === 39 || ch === 96 || ch === 46)){
-          chars[idx] = 32; colors[idx] = 0; zbuf[idx] = -1e9;
-        }
-      }
-    }
-  }
-
   /* falling hearts and drifting petals (screen space, like the
      program). Each one is a pure function of the wall-clock scene
      time t — phase + speed * t — so its position is always right
@@ -1135,14 +801,14 @@
   (function initParticles(){
     var i;
     for(i=0;i<NUM_HEARTS;i++)
-      hearts.push([Math.random(), Math.random(), 0.24 + Math.random() * 0.12, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
+      hearts.push([Math.random(), Math.random() * 1.25, 0.10 + Math.random() * 0.07, Math.random() * 6.28, HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]]);
     for(i=0;i<NUM_PETALS;i++)
-      petals.push([Math.random(), Math.random(), 0.28 + Math.random() * 0.14, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
+      petals.push([Math.random(), Math.random() * 1.25, 0.14 + Math.random() * 0.08, Math.random() * 6.28, PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]]);
   })();
 
   function renderFrame(t, ang){
     chars.fill(32); colors.fill(0); zbuf.fill(-1e9);
-    var tilt = TILT + 0.015 * Math.sin(t * 0.5);
+    var tilt = TILT + 0.035 * Math.sin(t * 0.5);
     cam.ca = Math.cos(ang); cam.sa = Math.sin(ang);
     cam.ct = Math.cos(tilt); cam.st = Math.sin(tilt);
     cam.sxs = scale * 2.0;
@@ -1153,28 +819,33 @@
     for(i=0;i<scene.stars.length;i++){
       var st4 = scene.stars[i];
       var tw = Math.sin(t * st4[3] + st4[2]);
-      if(tw > 0.93) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 252);
+      if(tw > 0.93) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 43, 252);
       else if(tw > 0.5) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 247);
       else if(tw > 0.0) plot(Math.floor(st4[0] * cols), Math.floor(st4[1] * rows), -80, 183, 240);
     }
-    /* the dome silhouette, by construction: a solid patterned
-       fill inside the bouquet silhouette goes down FIRST (once the
-       bloom has finished), and the whole 3D scene is drawn
-       over it, clipped to the same ellipse below */
-    if(t > 1.25){ paintDomeBase(); paintConeBase(); }
+    for(i=0;i<hearts.length;i++){
+      var hh2 = hearts[i];
+      var hcol = Math.floor((hh2[0] + 0.03 * Math.sin(t * 1.2 + hh2[3])) * cols) % cols;
+      if(hcol < 0) hcol += cols;
+      plot(hcol, Math.floor((1.25 - ((hh2[1] + t * hh2[2]) % 1.25)) * rows), -50, 9829, hh2[4]);
+    }
+    for(i=0;i<petals.length;i++){
+      var pp = petals[i];
+      var pcol = Math.floor((pp[0] + 0.07 * Math.sin(t * 0.9 + pp[3])) * cols) % cols;
+      if(pcol < 0) pcol += cols;
+      plot(pcol, Math.floor((1.25 - ((pp[1] + t * pp[2]) % 1.25)) * rows), -50, PETAL_CHARS[Math.floor(t * 2.2 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
+    }
+
     drawCore();
     for(i=0;i<scene.flowers.length;i++){
       var fl = scene.flowers[i];
-      var g = easeOutBack((t - fl.delay) / 0.65);
+      var g = easeOutBack((t - fl.delay) / 1.1);
       if(g > 0.02) rasterFlower(fl, g, t);
     }
     drawPoints(scene.pts);
-    drawPoints(dynPool, dynamicPoints(t, scene.K));
+    drawPoints(dynamicPoints(t, scene.K));
 
-    /* baby's breath, sparkles and fireflies are drawn now, BEFORE
-       the silhouette pass, so any of them the spin swings past the
-       dome's edge is clipped along with everything else */
-    var show = clamp((t - 1.0) / 1.2, 0, 1);
+    var show = clamp((t - 2.5) / 2.0, 0, 1);
     if(show > 0){
       for(i=0;i<scene.babies.length;i++){
         if(i / scene.babies.length > show) break;
@@ -1195,68 +866,19 @@
       for(i=0;i<scene.flies.length;i++){
         var fy2 = scene.flies[i];
         for(var fk=0; fk<4; fk++){
-          var fa = fy2[3] + t * fy2[2] * 2.1 - fk * 0.10 * (fy2[2] > 0 ? 1 : -1);
-          var fyy = fy2[1] + 0.14 * Math.sin(t * 1.7 + fy2[3]);
+          var fa = fy2[3] + t * fy2[2] - fk * 0.10 * (fy2[2] > 0 ? 1 : -1);
+          var fyy = fy2[1] + 0.08 * Math.sin(t * 0.9 + fy2[3]);
           p = project(fy2[0] * Math.cos(fa), fyy, fy2[0] * Math.sin(fa));
           plot(p[0], p[1], p[2] + 0.1, flyChars[fk][0], flyChars[fk][1]);
         }
       }
     }
-
-    /* the dome silhouette: clip everything outside it, then fill
-       the interior solid (once the bloom has finished), so the
-       dome's edge stays clean and round at every spin angle and
-       no sparse trail can stand above the dense flowers */
-    enforceSilhouette();
-    if(t > 1.25){ guaranteeDome(); guaranteeCone(); }
-
-    /* falling hearts and drifting petals, drawn in screen space
-       (z forced to the front) so they travel visibly down across the
-       bouquet instead of hiding behind it: at these speeds each one
-       crosses the whole grid in about 3-4 seconds, swaying as it
-       falls, so the motion is obvious within a couple of seconds. */
-    for(i=0;i<hearts.length;i++){
-      var hh2 = hearts[i];
-      var hcol2 = Math.floor((hh2[0] + 0.06 * Math.sin(t * 1.6 + hh2[3])) * cols) % cols;
-      if(hcol2 < 0) hcol2 += cols;
-      plot(hcol2, Math.floor(fmod1(hh2[1] + t * hh2[2]) * rows), 1e6, 9829, hh2[4]);
-    }
-    for(i=0;i<petals.length;i++){
-      var pp = petals[i];
-      var pcol2 = Math.floor((pp[0] + 0.10 * Math.sin(t * 1.3 + pp[3])) * cols) % cols;
-      if(pcol2 < 0) pcol2 += cols;
-      plot(pcol2, Math.floor(fmod1(pp[1] + t * pp[2]) * rows), 1e6, PETAL_CHARS[Math.floor(t * 3 + pp[3] * 3) % 4].charCodeAt(0), pp[4]);
-    }
-
-    /* the particles above were plotted last and win every z-test,
-       so the crown is repaired after them, and the sky above the
-       dome is cleaned LAST of all: only sky stars may remain over
-       the dome's span in the rows above its top edge */
-    if(t > 1.25){ repairCrown(); }
-    cleanSky();
-
     paint();
   }
 
   function paint(){
     ctx.clearRect(0, 0, cssW, cssH);
-    var fs = '700 ' + fontPx.toFixed(1) + 'px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    /* the font is set on EVERY frame, unconditionally — never
-       cached. fit() assigns canvas.width/height on every refit
-       (resize, fonts.ready, fullscreen, perf step), and assigning
-       a canvas's size RESETS its 2d context state, font included,
-       back to the default "10px sans-serif". The old code cached
-       the font string and only re-set it when the size changed,
-       so the first refit after the first paint left the canvas
-       drawing in a tiny PROPORTIONAL font forever: every run of
-       glyphs compressed to its natural width instead of tiling
-       its cells, and the dome — above all its crown, where runs
-       are one or two cells long — rendered as sparse, widely
-       gapped dots while the underlying grid was solid all along.
-       Simulators that stub the context never saw it; every real
-       browser did. Setting the same string each frame is cheap
-       and makes the reset harmless. */
-    ctx.font = fs;
+    ctx.font = '700 ' + fontPx.toFixed(1) + 'px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.textBaseline = 'top';
     var yOff = (cellH - fontPx) / 2;
     for(var r=0;r<rows;r++){
@@ -1269,9 +891,7 @@
         var start = c;
         var s = '';
         while(c < cols && chars[baseI + c] !== 32 && colors[baseI + c] === colr){
-          var chc = chars[baseI + c];
-          if(chc === 61) chc = 43; /* '=' -> '+': no horizontal streak glyphs */
-          s += String.fromCharCode(chc);
+          s += String.fromCharCode(chars[baseI + c]);
           c++;
         }
         ctx.fillStyle = RGB[colr] || '#ffffff';
@@ -1338,138 +958,23 @@
   }
   setInterval(tickType, 50);
 
-  /* ================= sizing =================
-     Detail levels (set from the control bar): HD is the original
-     grid; 4K and 8K use smaller character cells — more columns and
-     rows — and rebuild the scene with a higher point density, so
-     the bouquet reads denser and sharper. Cell counts stay modest
-     on a phone because the grid follows the canvas width. */
-  var DETAIL_LEVELS = [
-    { div: 7.6, maxCols: 110, kBoost: 1.0  },
-    { div: 6.4, maxCols: 132, kBoost: 1.35 },
-    { div: 4.9, maxCols: 176, kBoost: 1.7  }
-  ];
-  var detailLevel = 0;
-  /* Character cells are derived from the ACTUAL advance width of
-     the monospace font that ends up rendering (measured, not
-     assumed): if the webfont is still loading, or a fallback mono
-     with different metrics renders instead, an assumed cell width
-     makes every run of characters drift, overlap or spread — the
-     bouquet literally draws squished on a phone while looking fine
-     on a desktop whose font was already cached. Measuring keeps
-     the grid tiling exact, and hence the bouquet's shape, size and
-     colours identical, on every device. */
-  var fontAdvance = 0.6;
-  function measureFont(){
-    try{
-      var mc = document.createElement('canvas').getContext('2d');
-      mc.font = '700 100px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      var adv = mc.measureText('MMMMMMMMMMMMMMMM').width / 16;
-      if(adv > 30 && adv < 90) fontAdvance = adv / 100;
-    }catch(e){}
-  }
-  measureFont();
-  /* adaptive performance: a frame-cost EMA steps the render cost
-     down (device-pixel-ratio cap first, then scene point density)
-     when a device cannot hold the frame, so the frame RATE stays
-     stable at the display's rate instead of the animation
-     stuttering along at full cost */
-  var perfLevel = 0;
-  var PERF_DPR = [2, 1.5, 1.5, 1.25];
-  var PERF_K = [1, 1, 0.82, 0.72];
-  /* the grid for a given canvas width: no oversized minimum
-     column clamp — the grid follows the width proportionally on
-     phones exactly as on desktop, so the bouquet takes the same
-     share of the screen everywhere. The grid is sized to the
-     bouquet itself, tilt included: the lavender tips reach ~1.06
-     scale-rows above the camera centre and the cut stem ends
-     ~1.09 below it (the long cone's tip is at -0.80 and the stems
-     end just under it), so the box ends about two rows under the
-     stems — no tall empty space. */
-  function sizeFor(w){
-    var dp = DETAIL_LEVELS[detailLevel];
-    var nCols = clamp(Math.round(w / dp.div), 40, dp.maxCols);
-    var cW = w / nCols;
-    var fPx = cW / fontAdvance;
-    var cH = fPx * 1.222;
-    var sc = Math.max(1, (nCols - 2) / 3.5);
-    var nRows = Math.ceil(2.26 * sc) + 4;
-    return { cols: nCols, rows: nRows, scale: sc, cellW: cW, cellH: cH,
-             fontPx: fPx, cssH: Math.round(nRows * cH) };
-  }
-  var lastFitSig = '';
-  var lastNormalFit = null;
-  function fitSig(fsFb){
-    return (window.innerWidth || 0) + '|' + (window.innerHeight || 0) + '|' +
-           detailLevel + '|' + (fsFb ? 1 : 0) + '|' + perfLevel;
-  }
+  /* ================= sizing ================= */
   function fit(){
-    /* start from the full stage width every time: a width cap set
-       by an earlier fit must not feed back into the next one and
-       shrink the bouquet a little more on every resize */
-    canvas.style.width = '';
-    var wAvail = canvas.clientWidth || (stage.clientWidth - 12);
-    if(!wAvail || wAvail < 40) return;
-    var fsFb = false;
-    try{ fsFb = document.documentElement.classList.contains('fs-fallback'); }catch(e){}
-    /* in the fullscreen fallback the stage spans the whole screen:
-       size the bouquet from its NORMAL stage width (780 at most)
-       and centre it, so fullscreen shows the same dome as normal
-       view instead of a grid stretched across the full width */
-    var w = fsFb ? Math.min(wAvail, 780) : wAvail;
-    var s = sizeFor(w);
-    /* keep the WHOLE bouquet in view at every detail level: the
-       room for the canvas is MEASURED, not guessed — the canvas's
-       own distance from the top of the page (page padding, the
-       headline at its real wrapped height, the stage's margin and
-       padding), plus everything that must stay visible under it
-       (stage padding, the spin hint, the control bar). The old
-       fixed "viewport minus 300px" guess overflowed at 4K and 8K
-       whenever the headline wrapped taller, or the viewport was
-       shorter, than the guess assumed: the canvas fit its budget
-       on paper while the cone tip still landed below the fold. */
-    var topY = 30;
-    if(!fsFb){
-      topY = 0;
-      var elY = canvas;
-      while(elY){ topY += elY.offsetTop || 0; elY = elY.offsetParent; }
-      /* before the tap that opens the page, the full-screen entry
-         sits above the page in the flow: discount it, so the first
-         fits already size for the opened page */
-      var entryEl = document.getElementById('entryScreen');
-      if(entryEl) topY -= entryEl.offsetHeight || 0;
-      if(topY < 0) topY = 0;
-    }
-    var bottomRoom = 30;
-    if(hintEl) bottomRoom += (hintEl.offsetHeight || 14) + 10;
-    var barEl = stage.nextElementSibling;
-    if(barEl) bottomRoom += (barEl.offsetHeight || 46) + 18;
-    var maxH = Math.max(240, (window.innerHeight || 800) - topY - bottomRoom - 8);
-    if(s.cssH > maxH){
-      /* shrink in steps: the column count is discrete, so one
-         proportional step can land a few percent over the cap */
-      var w2 = w;
-      for(var tries = 0; tries < 6 && s.cssH > maxH && w2 > 160; tries++){
-        w2 = Math.max(160, Math.floor(w2 * maxH / s.cssH * 0.97));
-        s = sizeFor(w2);
-      }
-      w = w2;
-    }
-    /* in the fullscreen fallback the stage fills the whole screen,
-       and sizing the bouquet from that full screen grew it into a
-       bigger, wider grid than the normal view's dome. Fullscreen
-       must show the SAME dome, centred: reuse the last normal
-       view's fit verbatim whenever one exists. */
-    if(fsFb && lastNormalFit){
-      s = lastNormalFit.s;
-      w = lastNormalFit.w;
-    }
-    if(w < wAvail) canvas.style.width = w + 'px';
-    cols = s.cols; rows = s.rows; scale = s.scale;
-    cellW = s.cellW; cellH = s.cellH; fontPx = s.fontPx;
-    cssW = w; cssH = s.cssH;
-    var dp = DETAIL_LEVELS[detailLevel];
-    var dpr = Math.min(window.devicePixelRatio || 1, PERF_DPR[perfLevel]);
+    var w = canvas.clientWidth || (stage.clientWidth - 12);
+    if(!w || w < 40) return;
+    var newCols = clamp(Math.round(w / 8.8), 48, 96);
+    cellW = w / newCols;
+    cellH = cellW * 1.98;
+    var newScale = Math.max(1, (newCols - 2) / 3.5);
+    /* the grid is sized to the bouquet itself, tilt included: the
+       lavender tips reach ~1.06 scale-rows above the camera centre
+       and the cut stem ends ~0.78 below it, so the box ends about
+       two rows under the stems — no tall empty space */
+    var newRows = Math.ceil(1.84 * newScale) + 4;
+    cols = newCols; rows = newRows; scale = newScale;
+    fontPx = cellW * 1.62;
+    cssW = w; cssH = Math.round(rows * cellH);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     canvas.style.height = cssH + 'px';
@@ -1477,55 +982,18 @@
     chars = new Uint16Array(cols * rows);
     colors = new Uint16Array(cols * rows);
     zbuf = new Float32Array(cols * rows);
-    var K = Math.round(clamp(clamp(scale / 24.0, 0.6, 1.6) * dp.kBoost * PERF_K[perfLevel], 0.45, 2.25) * 4) / 4;
+    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
-    if(!fsFb) lastNormalFit = { s: s, w: w };
-    lastFitSig = fitSig(fsFb);
-    /* assigning the canvas size above cleared everything that was
-       painted on it. Repaint SYNCHRONOUSLY, right here, whenever
-       the loop is already running: a refit whose repaint waits
-       for the next animation frame leaves a blank stage whenever
-       frames deliver late — after a rotation, a fullscreen change,
-       or a capture-style viewport resize, the bouquet could sit
-       empty until some later event happened to repaint it. */
-    if(started && startAt !== null && scene){
-      try{ renderFrame((performance.now() - startAt) / 1000, currentAng(performance.now())); }catch(e){}
-    }
   }
   /* never let an early sizing hiccup kill the whole engine: if this
      first fit fails, __startScene is still defined below and the run
      loop keeps retrying fit() until the scene exists */
   try{ fit(); }catch(e){}
   var resizeQueued = false;
-  var lastInnerH = window.innerHeight || 0;
   window.addEventListener('resize', function(){
-    /* a fullscreen enter/exit changes the viewport height in one
-       jump: refit NOW, synchronously. A fit deferred to an
-       animation frame that a throttled (or screenshot) browser
-       delivers late — or never — left the pre-fullscreen grid
-       stretched by CSS across the new screen, dome shape gone,
-       until some later event happened to refit. */
-    var ih = window.innerHeight || 0;
-    if(Math.abs(ih - lastInnerH) > 40){ lastInnerH = ih; try{ fit(); }catch(e){} }
     if(resizeQueued) return;
     resizeQueued = true;
     requestAnimationFrame(function(){ resizeQueued = false; fit(); });
-  }, {passive:true});
-  /* phones change their layout size without a classic resize far
-     more often than desktops do (URL bar collapsing, rotation):
-     watch the stage itself and refit whenever its box changes, so
-     the grid always matches the real on-screen width and nothing
-     is left squished or cut off after the chrome moves */
-  if(window.ResizeObserver){
-    var stageRO = new ResizeObserver(function(){
-      if(resizeQueued) return;
-      resizeQueued = true;
-      requestAnimationFrame(function(){ resizeQueued = false; try{ fit(); }catch(e){} });
-    });
-    stageRO.observe(stage);
-  }
-  window.addEventListener('orientationchange', function(){
-    setTimeout(function(){ try{ fit(); }catch(e){} }, 120);
   }, {passive:true});
 
   /* ================= run: the scene starts on its own at load, so the
@@ -1552,32 +1020,19 @@
     spinOn = !spinOn;
     spinStamp = now;
   }
-  var frameCost = 16, lastHintA = -1, stepCount = 0;
   function step(now){
-    stepCount++;
-    if(now - lastStepAt < 4) return; /* rAF and the watchdog both call in; don't double-paint */
+    if(now - lastStepAt < 12) return; /* rAF + timer both call in; don't double-paint */
     lastStepAt = now;
     lastFrameAt = now;
     if(!scene){ try{ fit(); }catch(e){} if(!scene) return; }
     var t = (now - startAt) / 1000;
-    var cost0 = performance.now();
     try{ renderFrame(t, currentAng(now)); }catch(e){}
-    /* adaptive quality: if the average frame cost stays high, step
-       the render cost down (see PERF_DPR / PERF_K in fit) so the
-       frame rate holds at the display's rate on weaker phones
-       instead of dropping frames at full cost */
-    frameCost = frameCost * 0.92 + (performance.now() - cost0) * 0.08;
-    if(stepCount > 90 && frameCost > 19 && perfLevel < 3){
-      perfLevel++;
-      frameCost = 16;
-      try{ fit(); }catch(e){}
-    }
     if(hintEl){
       var hintA = clamp((11.0 - t) / 2.0, 0, 1);
       if(!spinOn) hintA = Math.max(hintA, 0.9);
       var hintTxt = spinOn ? 'tap the bouquet to pause the spin' : 'spin paused — tap the bouquet to spin again';
       if(hintTxt !== lastHint){ lastHint = hintTxt; hintEl.textContent = hintTxt; }
-      if(Math.abs(hintA - lastHintA) > 0.02){ lastHintA = hintA; hintEl.style.opacity = hintA.toFixed(2); }
+      hintEl.style.opacity = hintA.toFixed(2);
     }
   }
   function frame(now){
@@ -1592,6 +1047,7 @@
   function startLoop(){
     if(started) return;
     try{ fit(); }catch(e){}
+    if(reduceMotion){ poster(); return; }
     poster();
     started = true;
     startAt = performance.now();
@@ -1602,6 +1058,14 @@
     /* the tap that opens the page: replay the bloom and start the
        typing now — the typewriter never runs before this moment */
     startLoop();
+    if(reduceMotion){
+      if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
+      setQuote(MESSAGES[0]);
+      typeDone = true;
+      if(hintEl) hintEl.style.opacity = '0';
+      opened = true;
+      return;
+    }
     if(opened) return;
     opened = true;
     if(typedEl) typedEl.textContent = '';
@@ -1611,478 +1075,71 @@
     typeStart = startAt; typeDone = false;
     tickType();
   };
-  /* control-bar hooks: detail re-fits the grid at the new density
-     (rebuilding the scene only when the density factor changes);
-     replay restarts the bloom and the typewriter from empty,
-     whether or not the page was already opened */
-  window.__setDetail = function(level){
-    detailLevel = clamp(level | 0, 0, DETAIL_LEVELS.length - 1);
-    try{ fit(); }catch(e){}
-    if(started) step(performance.now());
-  };
-  /* synchronous refit, for callers that change the layout in ways
-     no resize event reports promptly (the fullscreen fallback
-     class, the entry screen being removed) */
-  window.__refit = function(){
-    try{ fit(); }catch(e){}
-    if(started) step(performance.now());
-  };
-  window.__replayScene = function(){
-    var now = performance.now();
-    if(!started) startLoop();
-    startAt = now;
-    spinAccum = 0; spinStamp = now;
-    if(!spinOn) spinOn = true;
-    if(typedEl) typedEl.textContent = '';
-    lastShown = '';
-    typeStart = now; typeDone = false;
-    tickType();
-    if(started) step(now);
-  };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
-  /* the wall-clock watchdog: requestAnimationFrame is the only
-     per-frame driver, so the page paints at the display's own rate
-     (60, 90 or 120 Hz) with every position — spin, bloom, hearts,
-     petals, fireflies — computed from wall-clock delta time. This
-     timer no longer competes with rAF every 50 ms (that double
-     driving capped the rate and jittered it); it only steps in
-     when animation frames have stalled for over ~120 ms
-     (background tabs, battery saver, screenshot-style browsers)
-     and paints one frame at the correct current angle. */
+  /* the wall-clock driver: paints a frame every ~90 ms no matter what
+     animation frames are doing, so the spin, hearts, petals and
+     fireflies visibly move in any browser */
   setInterval(function(){
-    if(!started) return;
-    var now = performance.now();
-    /* if the viewport or the fullscreen-fallback state changed
-       without a fit ever landing (every refit path above rides on
-       animation frames or observers a stalled browser may not
-       deliver), refit from this plain timer instead */
-    var fsFbNow = false;
-    try{ fsFbNow = document.documentElement.classList.contains('fs-fallback'); }catch(e){}
-    if(fitSig(fsFbNow) !== lastFitSig){ try{ fit(); }catch(e){} }
-    if(now - lastFrameAt > 120) step(now);
-  }, 200);
+    if(!started || reduceMotion) return;
+    step(performance.now());
+  }, 90);
   /* coming back to the tab: repaint at once with the current
      wall-clock angle instead of waiting for the next tick */
   document.addEventListener('visibilitychange', function(){
-    if(!document.hidden && started) step(performance.now());
+    if(!document.hidden && started && !reduceMotion) step(performance.now());
   });
   canvas.addEventListener('pointerdown', function(){ toggleSpin(); });
   canvas.addEventListener('keydown', function(e){
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
   });
   if(document.fonts && document.fonts.ready){
-    document.fonts.ready.then(function(){
-      /* the webfont has arrived: re-measure its real advance width
-         and refit, so the characters tile exactly in the font that
-         is actually rendering — on a phone whose font loaded late,
-         this is what stops the bouquet drawing squished */
-      measureFont();
-      try{ fit(); }catch(e){}
-      if(started) step(performance.now());
-      else if(scene){ try{ renderFrame(6.0, 0.8); }catch(e){} }
-    });
+    document.fonts.ready.then(function(){ if(reduceMotion && scene){ try{ renderFrame(6.0, 0.8); }catch(e){} } });
   }
 })();
-/* --- Control bar: detail / snow / replay / fullscreen ---
-       This block sits FIRST among the page's helper scripts, right
-       after the bouquet engine, on purpose: when this page is split
-       into index.html + css/style.css + js/main.js for GitHub, every
-       script is concatenated into ONE file, and a load-time error in
-       any later block (music, Spotify, modals) would abort the rest
-       of that file and leave these buttons dead — while in the
-       single-file build the same error is contained in its own
-       <script> tag. Wired up here, the buttons keep working either
-       way. Every handler updates its label FIRST, before touching
-       the engine, and every engine hook runs inside try/catch, so a
-       hook can never eat a label update. A delegated click listener
-       backs up the direct ones (a tap handled directly is marked,
-       so it is never handled twice).
-       detail cycles HD -> 4K -> 8K through the renderer's
-       __setDetail and never touches the typewriter, so the message
-       keeps typing across detail changes; snow is a white-flake
-       overlay on its own fixed canvas, off by default; replay
-       restarts the bloom and the typing through __replayScene;
-       fullscreen updates its label immediately on tap, tries the
-       real Fullscreen API, and where that API is missing or refuses
-       (iPhone Safari, a frame without fullscreen permission), it
-       falls back at once to filling the viewport with the stage
-       itself, so the button always fills the screen and the label
-       tracks the real state in every case. --- */
+/* --- Entry love emojis: each emoji's position is computed from the
+       wall clock on a plain timer (the same float-up path the CSS
+       keyframes used: rise 114% of the screen height with a gentle
+       sway, fade in at the bottom, out at the top). No CSS animation
+       and no animation frames are involved, so the drift stays
+       clearly visible — several percent of the screen per second —
+       even in browsers where animations stall. --- */
 (function(){
-  var detailBtn = document.getElementById('detailBtn');
-  var snowBtn = document.getElementById('snowBtn');
-  var replayBtn = document.getElementById('replayBtn');
-  var fsBtn = document.getElementById('fsBtn');
-  var snowCanvas = document.getElementById('snowCanvas');
-
-  /* ---------- detail ---------- */
-  var DETAIL_NAMES = ['HD', '4K', '8K'];
-  var detailIdx = 0;
-  function cycleDetail(){
-    detailIdx = (detailIdx + 1) % DETAIL_NAMES.length;
-    if(detailBtn) detailBtn.textContent = 'detail: ' + DETAIL_NAMES[detailIdx];
-    try{ if(window.__setDetail) window.__setDetail(detailIdx); }catch(e){}
-  }
-
-  /* ---------- replay ---------- */
-  function doReplay(){
-    try{ if(window.__replayScene) window.__replayScene(); }catch(e){}
-  }
-
-  /* ---------- fullscreen (real API, in-page fallback) ----------
-     The label NEVER waits for fullscreenchange alone. Every tap
-     updates the label immediately (optimistic), then the real
-     state reconciles it:
-       - real fullscreen succeeds  -> label stays "on", fallback off
-       - requestFullscreen rejects, throws, returns no promise and
-         never enters fullscreen, or fires fullscreenerror (the
-         common case inside a frame without fullscreen permission,
-         or when the call is not counted as a user gesture)
-         -> the viewport-fill fallback turns on at once: the stage
-         fills the screen (html.fs-fallback) and the label is "on"
-         because the screen really is filled
-       - exiting, from the button or Esc, in either mode
-         -> label "off" immediately, fallback class removed, and
-         exitFullscreen called when a real element is active.
-     fullscreenchange still syncs the label, so browser-driven
-     exits (Esc in real fullscreen, OS gestures) track correctly. */
-  var fsFallback = false;
-  var fsPending = false;
-  function fsElement(){
-    return document.fullscreenElement || document.webkitFullscreenElement || null;
-  }
-  function setFsLabel(on){
-    if(!fsBtn) return;
-    fsBtn.textContent = on ? 'fullscreen: on' : 'fullscreen: off';
-    fsBtn.classList.toggle('is-on', on);
-    fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  function syncFs(){
-    var real = !!fsElement();
-    if(real && fsFallback){
-      fsFallback = false;
-      document.documentElement.classList.remove('fs-fallback');
-    }
-    setFsLabel(real || fsFallback);
-  }
-  /* after any fullscreen change, refit the bouquet grid for the
-     new viewport — immediately, and again as the transition
-     settles. The engine's own resize handling defers to animation
-     frames, which a throttled browser may deliver late; without a
-     synchronous refit the canvas keeps its old grid while CSS
-     stretches it across the new screen and the dome smears into a
-     sparse field. __refit is the engine's synchronous hook. */
-  function refitSoon(){
-    try{ if(window.__refit) window.__refit(); }catch(e){}
-    setTimeout(function(){ try{ if(window.__refit) window.__refit(); }catch(e){} }, 150);
-    setTimeout(function(){ try{ if(window.__refit) window.__refit(); }catch(e){} }, 450);
-  }
-  function setFsFallback(on){
-    fsFallback = on;
-    fsPending = false;
-    document.documentElement.classList.toggle('fs-fallback', on);
-    try{ window.dispatchEvent(new Event('resize')); }catch(e){}
-    refitSoon();
-    if(on) setFsLabel(true);
-    else setFsLabel(!!fsElement());
-  }
-  function enterFsFallback(){
-    /* Only enter if we are not already in real fullscreen. */
-    if(fsElement()){ fsPending = false; syncFs(); return; }
-    setFsFallback(true);
-  }
-  function exitFs(){
-    /* Immediate visible feedback first, then the async exit. */
-    setFsLabel(false);
-    fsPending = false;
-    if(fsFallback) setFsFallback(false);
-    if(fsElement()){
-      try{
-        var exitFn = document.exitFullscreen || document.webkitExitFullscreen;
-        var xp = exitFn ? exitFn.call(document) : null;
-        if(xp && xp.catch) xp.catch(function(){ syncFs(); });
-        if(xp && xp.then) xp.then(function(){ syncFs(); });
-      }catch(e){}
-    }
-    setTimeout(syncFs, 80);
-  }
-  function toggleFs(){
-    var currentlyOn = !!fsElement() || fsFallback;
-    if(currentlyOn){ exitFs(); return; }
-    /* Entering: update the label IMMEDIATELY on tap, before any
-       async fullscreen work, so the button always visibly reacts
-       even when the browser is about to reject the request. */
-    setFsLabel(true);
-    fsPending = true;
-    var el = document.documentElement;
-    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-    if(!req){ enterFsFallback(); return; }
-    var rp;
-    try{
-      rp = req.call(el);
-    }catch(e){ enterFsFallback(); return; }
-    if(rp && typeof rp.then === 'function'){
-      rp.then(function(){
-        fsPending = false;
-        if(!fsElement() && !fsFallback) enterFsFallback();
-        else syncFs();
-      }).catch(function(){ enterFsFallback(); });
-      /* Safety net: a promise that never settles and never enters
-         fullscreen (some embedded browsers) still falls back. */
-      setTimeout(function(){
-        if(fsPending && !fsElement() && !fsFallback) enterFsFallback();
-      }, 450);
-    } else {
-      /* No promise (webkit / older APIs): if fullscreenchange has
-         not put us in real fullscreen shortly after the tap, the
-         request was refused silently — fall back. */
-      setTimeout(function(){
-        if(!fsElement() && !fsFallback) enterFsFallback();
-        else { fsPending = false; syncFs(); }
-      }, 350);
-    }
-  }
-  document.addEventListener('fullscreenchange', function(){ fsPending = false; syncFs(); refitSoon(); });
-  document.addEventListener('webkitfullscreenchange', function(){ fsPending = false; syncFs(); refitSoon(); });
-  document.addEventListener('mozfullscreenchange', function(){ fsPending = false; syncFs(); refitSoon(); });
-  document.addEventListener('MSFullscreenChange', function(){ fsPending = false; syncFs(); refitSoon(); });
-  document.addEventListener('fullscreenerror', function(){ enterFsFallback(); });
-  document.addEventListener('webkitfullscreenerror', function(){ enterFsFallback(); });
-  document.addEventListener('mozfullscreenerror', function(){ enterFsFallback(); });
-  document.addEventListener('keydown', function(e){
-    if(e.key !== 'Escape' && e.key !== 'Esc') return;
-    if(fsFallback){ exitFs(); return; }
-    if(fsElement()) exitFs();
-  });
-  syncFs();
-
-  /* ---------- snow: soft white flakes falling over the whole page,
-       drawn on a fixed canvas from wall-clock time (rAF plus a
-       timer fallback, like the rest of the page, so it keeps
-       falling even when frames are throttled). Off by default;
-       nothing is drawn while off. ---------- */
-  var snowOn = false;
-  var sctx = null, SW = 0, SH = 0, flakes = [], snowLast = 0;
-  if(snowCanvas){
-    sctx = snowCanvas.getContext('2d');
-    var snowResizeQueued = false;
-    window.addEventListener('resize', function(){
-      if(snowResizeQueued) return; snowResizeQueued = true;
-      requestAnimationFrame(function(){ snowResizeQueued = false; snowSize(); });
-    }, {passive:true});
-    snowSize();
-  }
-  function snowSize(){
-    if(!snowCanvas || !sctx) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    SW = window.innerWidth; SH = window.innerHeight;
-    snowCanvas.width = Math.round(SW * dpr);
-    snowCanvas.height = Math.round(SH * dpr);
-    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var n = SW < 768 ? 70 : 120;
-    flakes = [];
-    for(var i=0;i<n;i++){
-      flakes.push({
-        x: Math.random(), y: Math.random(),
-        r: 1 + Math.random() * 2.3,
-        sp: 0.018 + Math.random() * 0.035,
-        ph: Math.random() * 6.28,
-        sw: 0.008 + Math.random() * 0.02,
-        a: 0.35 + Math.random() * 0.55
-      });
-    }
-  }
-  function drawSnow(now){
-    if(!sctx) return;
-    if(now - snowLast < 8) return; /* 8 ms floor: snow can run at up to 120 fps too */
-    snowLast = now;
-    var t = now / 1000;
-    sctx.clearRect(0, 0, SW, SH);
-    sctx.fillStyle = '#ffffff';
-    for(var i=0;i<flakes.length;i++){
-      var f = flakes[i];
-      var y = ((f.y + t * f.sp) % 1) * (SH + 12) - 6;
-      var x = ((f.x + Math.sin(t * 0.9 + f.ph) * f.sw) % 1) * SW;
-      if(x < -6) x += SW + 6;
-      sctx.globalAlpha = f.a * (0.75 + 0.25 * Math.sin(t * 2 + f.ph));
-      sctx.beginPath();
-      sctx.arc(x, y, f.r, 0, Math.PI * 2);
-      sctx.fill();
-    }
-    sctx.globalAlpha = 1;
-  }
-  function snowFrame(now){
-    if(!snowOn) return;
-    requestAnimationFrame(snowFrame);
-    drawSnow(now);
-  }
-  /* watchdog: if animation frames stall while snow is on, keep the
-     flakes falling from the wall clock instead of freezing */
-  setInterval(function(){
-    if(snowOn && !document.hidden && performance.now() - snowLast > 200) drawSnow(performance.now());
-  }, 250);
-  function toggleSnow(){
-    snowOn = !snowOn;
-    if(snowBtn){
-      snowBtn.textContent = snowOn ? 'snow: on' : 'snow: off';
-      snowBtn.classList.toggle('is-on', snowOn);
-      snowBtn.setAttribute('aria-pressed', snowOn ? 'true' : 'false');
-    }
-    if(snowCanvas) snowCanvas.classList.toggle('on', snowOn);
-    if(snowOn){
-      snowSize();
-      snowLast = 0;
-      drawSnow(performance.now());
-      requestAnimationFrame(snowFrame);
-    } else if(sctx){
-      sctx.clearRect(0, 0, SW, SH);
-    }
-  }
-
-  /* ---------- wiring: direct listeners, plus a delegated backup.
-       A directly handled tap is marked on the event so the backup
-       never double-fires a toggle. ---------- */
-  /* tapping a control must never move the page. The earlier fix —
-     note scrollY on press, scroll back once ~90 ms after the
-     click — lost live, for three reasons: the page scrolls
-     SMOOTHLY, so the browser's focus-scroll was still animating
-     when the restore checked (within 2px of the start, it did
-     nothing) and only finished after the restore window closed;
-     a detail refit landing a frame later could shift the page
-     again, after the restore was done; and one animated scrollTo
-     cannot win against another in-flight animation. So now a
-     GUARD runs from the press until ~900 ms after the click
-     (3 seconds for replay, whose guard also restores the
-     reader's tracked stable position — see below):
-     every 40 ms it puts scrollY back where it was, instantly,
-     with smooth scrolling suspended for that one jump, so any
-     focus-scroll, refit shift or fullscreen layout change that
-     lands inside the window is undone within a frame or two and
-     the bouquet never leaves the viewport. A real scroll gesture
-     (wheel or touch drag) ends the guard at once, so the page is
-     never fought when the reader actually wants to move. */
-  var guardY = null, guardUntil = 0, guardTimer = null;
-  function guardTick(){
-    if(guardY === null || performance.now() > guardUntil){
-      if(guardTimer){ clearInterval(guardTimer); guardTimer = null; }
-      return;
-    }
-    if(Math.abs(window.scrollY - guardY) > 1){
-      var de = document.documentElement;
-      var prev = de.style.scrollBehavior;
-      de.style.scrollBehavior = 'auto';
-      window.scrollTo(0, guardY);
-      de.style.scrollBehavior = prev;
-    }
-  }
-  function startGuard(fromPress, targetY, durMs){
-    var now = performance.now();
-    if(targetY !== undefined && targetY !== null) guardY = targetY;
-    else if(fromPress || guardY === null || now > guardUntil) guardY = window.scrollY;
-    guardUntil = now + (durMs || 900);
-    if(!guardTimer) guardTimer = setInterval(guardTick, 40);
-    guardTick();
-  }
-  function endGuard(){ guardUntil = 0; }
-  document.addEventListener('wheel', endGuard, {passive:true});
-  document.addEventListener('touchmove', endGuard, {passive:true});
-  /* ---------- stable scroll position ----------
-     The replay guard above still lost live, and the reason is
-     what it captured: it recorded scrollY at press time, but a
-     browser (or a tap harness) that scrolls the button into view
-     or focus-scrolls it does so BEFORE the press lands, so the
-     guard faithfully restored the already-drifted position and
-     the drift survived. So the reader's real position is tracked
-     separately: stableY follows scrolls that a person makes
-     (wheel, touch drag, scroll keys — adopted at once) and
-     scrolls that simply persist unchanged for a few seconds
-     (scrollbar drags), but an unexplained instant jump with no
-     gesture behind it — focus scroll, scroll-into-view — is
-     never adopted. Replay's guard restores stableY, so a replay
-     tap puts the page back where the reader actually was, and
-     holds it there for a full 3 seconds. */
-  var stableY = window.scrollY, lastGestureAt = 0, jumpY = null, jumpSince = 0;
-  function noteGesture(){ lastGestureAt = performance.now(); }
-  document.addEventListener('wheel', noteGesture, {passive:true});
-  document.addEventListener('touchmove', noteGesture, {passive:true});
-  document.addEventListener('keydown', function(e){
-    if(e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' ||
-       e.key === 'PageUp' || e.key === 'Home' || e.key === 'End' || e.key === ' ') noteGesture();
-  }, {passive:true});
-  setInterval(function(){
-    if(guardY !== null && performance.now() <= guardUntil) return;
-    var y = window.scrollY, now = performance.now();
-    if(Math.abs(y - stableY) < 1){ jumpY = null; return; }
-    if(now - lastGestureAt < 2600){ stableY = y; jumpY = null; return; }
-    if(jumpY === null || Math.abs(y - jumpY) > 1){ jumpY = y; jumpSince = now; return; }
-    if(now - jumpSince > 2600){ stableY = y; jumpY = null; }
-  }, 120);
-  document.addEventListener('pointerdown', function(e){
-    var t = e.target;
-    while(t && t !== document){
-      if(t.id === 'replayBtn'){ startGuard(true, stableY, 3000); return; }
-      if(t.id === 'detailBtn' || t.id === 'snowBtn' || t.id === 'fsBtn'){
-        startGuard(true);
-        return;
-      }
-      t = t.parentNode;
-    }
-  }, {passive:true, capture:true});
-  function wire(btn, fn){
-    if(!btn) return;
-    btn.addEventListener('click', function(e){
-      if(e) e.__ctlHandled = true;
-      if(btn === replayBtn){
-        startGuard(false, stableY, 3000);
-        fn();
-        startGuard(false, stableY, 3000);
-        /* a focused replay button is a standing invitation for
-           the browser to scroll it into view (and for the space
-           bar to scroll the page): drop the focus once it fired */
-        try{ btn.blur(); }catch(err){}
-        return;
-      }
-      startGuard(false);
-      fn();
-      startGuard(false);
-    });
-  }
-  wire(detailBtn, cycleDetail);
-  wire(snowBtn, toggleSnow);
-  wire(replayBtn, doReplay);
-  wire(fsBtn, toggleFs);
-  document.addEventListener('click', function(e){
-    if(e.__ctlHandled) return;
-    var t = e.target;
-    while(t && t !== document){
-      if(t.id === 'detailBtn'){ startGuard(false); cycleDetail(); startGuard(false); return; }
-      if(t.id === 'snowBtn'){ startGuard(false); toggleSnow(); startGuard(false); return; }
-      if(t.id === 'replayBtn'){ startGuard(false, stableY, 3000); doReplay(); startGuard(false, stableY, 3000); try{ replayBtn.blur(); }catch(err){} return; }
-      if(t.id === 'fsBtn'){ startGuard(false); toggleFs(); startGuard(false); return; }
-      t = t.parentNode;
-    }
-  });
-})();
-/* --- Entry love emojis: the rise is the CSS emojiRise keyframe
-       animation (see the stylesheet), compositor-driven so it cannot
-       be stalled by timer or animation-frame throttling, and it does
-       not switch off when the browser reports prefers-reduced-motion
-       (see the bouquet script: honoring it froze the emojis in
-       place). This timer only re-asserts that the animation is
-       running, in case anything paused it. --- */
-(function(){
+  /* Always runs — the emoji drift does not switch off when the
+     browser reports prefers-reduced-motion (see the bouquet script:
+     honoring it froze the emojis in place). */
+  var reduce = false;
+  if(reduce) return;
   var entry = document.getElementById('entryScreen');
   if(!entry) return;
   var spans = entry.querySelectorAll('.entry-emojis span');
-  function keepRising(){
+  var items = [];
+  for(var i=0;i<spans.length;i++){
+    var el = spans[i];
+    var fd = parseFloat(el.style.getPropertyValue('--fd')) || 12;
+    var fdel = parseFloat(el.style.getPropertyValue('--fdel')) || 0;
+    var fx = parseFloat(el.style.getPropertyValue('--fx')) || 12;
+    items.push({el: el, dur: fd * 0.55, delay: fdel, fx: fx});
+  }
+  function lerp(a, b, u){ return a + (b - a) * u; }
+  function tick(){
     if(!document.body.contains(entry)) return;
-    for(var i=0;i<spans.length;i++){
-      spans[i].style.animationPlayState = 'running';
+    var t = performance.now() / 1000;
+    var H = window.innerHeight || 800;
+    for(var i=0;i<items.length;i++){
+      var it = items[i];
+      var p = ((t - it.delay) % it.dur) / it.dur;
+      if(p < 0) p += 1;
+      var x, rot, sc, u;
+      if(p < 0.5){ u = p / 0.5; x = lerp(0, -0.8 * it.fx, u); rot = lerp(-8, 5, u); sc = lerp(0.95, 1.02, u); }
+      else { u = (p - 0.5) / 0.5; x = lerp(-0.8 * it.fx, it.fx, u); rot = lerp(5, 14, u); sc = lerp(1.02, 1.1, u); }
+      var op = p < 0.07 ? p / 0.07 : (p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1);
+      it.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + (-1.14 * H * p).toFixed(1) + 'px,0) rotate(' + rot.toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')';
+      it.el.style.opacity = op.toFixed(2);
     }
   }
-  keepRising();
-  setInterval(keepRising, 1000);
+  tick();
+  setInterval(tick, 80);
 })();
 /* --- Stars at three depths, drawn with delta timing so they drift at
        the same real-world speed at 60 Hz and 120 Hz. Work per frame is
@@ -2092,6 +1149,7 @@
 (function(){
   /* Always animates — the star drift does not switch off when the
      browser reports prefers-reduced-motion (see the bouquet script). */
+  var reduce = false;
   var canvas = document.getElementById('stars');
   if(!canvas) return;
   var ctx = canvas.getContext('2d');
@@ -2125,22 +1183,25 @@
     if(resizeQueued) return; resizeQueued = true;
     requestAnimationFrame(function(){ resizeQueued = false; size(); });
   }, {passive:true});
-  var last = 0, lastPaint = 0;
+  var last = 0;
   function tickStars(now){
-    lastPaint = now;
     var dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
     last = now;
     var t = now / 1000;
     ctx.clearRect(0, 0, W, H);
+    var par = window.__sceneParallax || {x:0, y:0};
+    var parX = par.x * 22, parY = par.y * 14;
     for(var i=0;i<stars.length;i++){
       var s = stars[i];
-      s.x += s.vx * dt; s.y += s.vy * dt;
-      if(s.y > H + 4){ s.y = -4; s.x = Math.random()*W; }
-      if(s.x > W + 4) s.x = -4;
-      if(s.x < -4) s.x = W + 4;
-      var dx = s.x;
-      var dy = s.y;
-      var tw = .35 + .6*Math.abs(Math.sin(t*1.1 + s.p));
+      if(!reduce){
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        if(s.y > H + 4){ s.y = -4; s.x = Math.random()*W; }
+        if(s.x > W + 4) s.x = -4;
+        if(s.x < -4) s.x = W + 4;
+      }
+      var dx = s.x - parX * s.d;
+      var dy = s.y - parY * s.d;
+      var tw = reduce ? .8 : .35 + .6*Math.abs(Math.sin(t*1.1 + s.p));
       ctx.globalAlpha = tw * (0.45 + s.d * 0.55);
       ctx.fillStyle = s.pink ? '#f9a8c9' : '#ffffff';
       if(s.d < 0.9){
@@ -2161,14 +1222,10 @@
     tickStars(now);
   }
   requestAnimationFrame(draw);
-  /* watchdog only, same trick as the bouquet loop: when animation
-     frames stall, paint one frame from the wall clock — but never
-     compete with the live rAF loop, which used to double-paint
-     (and double-drift) the stars and waste the frame budget */
-  setInterval(function(){
-    if(document.hidden) return;
-    if(performance.now() - lastPaint > 200) tickStars(performance.now());
-  }, 250);
+  /* timer fallback, same trick as the bouquet loop: when animation
+     frames are throttled (occluded window, battery saver), the stars
+     still get painted from the wall clock on a plain interval */
+  setInterval(function(){ tickStars(performance.now()); }, 50);
 })();
 /* --- Built-in soft music: starts on the tap that opens the page --- */
 (function(){
@@ -2251,6 +1308,7 @@
   }
   window.__startAmbientMusic=start;
   window.__stopAmbientMusic=stop;
+  window.__ambientPlaying=function(){ return started&&!stopped; };
   ['pointerdown','touchstart','keydown'].forEach(function(evt){
     document.addEventListener(evt, function(){ start(); }, {passive:true});
   });
@@ -2291,6 +1349,7 @@
     var options = { uri: 'spotify:track:7mDTvYD2ieE4Q28XFziMfJ', width: '100%', height: 80 };
     iFrameAPI.createController(host, options, function(ctrl){
       controller = ctrl;
+      window.__spotifyController = ctrl;
       setStatus('Playing your song');
       try{
         ctrl.addListener('playback_update', function(e){
@@ -2336,10 +1395,6 @@
     entry.setAttribute('aria-hidden','true');
     entry.style.display = 'none';
     if(entry.parentNode) entry.parentNode.removeChild(entry);
-    /* the bouquet's fit measures its distance from the top of the
-       page, which just dropped by the entry's full screen height:
-       refit now so the grid is sized for the opened page */
-    try{ if(window.__refit) window.__refit(); }catch(err){}
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     if(document.body) document.body.scrollTop = 0;
