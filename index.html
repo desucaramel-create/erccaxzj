@@ -120,6 +120,11 @@
   .ctl-btn:hover{border-color:rgba(216,182,90,.75)}
   .ctl-btn:active{transform:scale(.97)}
 
+  @media (max-width:600px){
+    .page{padding:24px 8px calc(56px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+    .bouquet-stage{padding:8px 2px}
+    .quote{min-height:5.5em}
+  }
   .quote{position:relative;z-index:2;display:block;width:100%;font-family:var(--font-mono);font-weight:700;color:var(--pink);
     font-size:clamp(12.5px,2.7vw,15px);line-height:1.75;text-align:center;
     max-width:580px;margin:clamp(24px,4.5vh,38px) auto 0;padding:0 6px;min-height:3.5em;
@@ -245,7 +250,6 @@
   </div>
 
   <p class="quote"><span id="typedQuote"></span></p>
-  <p class="credit">bouquet in code by <a href="https://github.com/snappytappyy/probable-waffle" target="_blank" rel="noopener">Red Ivan Clay</a> · bouqet.py v2</p>
 
   <!-- ================= KEEPSAKES (quiet, below the quote) ================= -->
   <!-- (keepsakes: photo, song, letter — no code anywhere on this page) -->
@@ -291,7 +295,7 @@
     <p class="dear">Hey,</p>
     <p>I miss you. Like, a lot. More than I know how to say in a normal chat.</p>
     <p>I keep thinking about you in the middle of normal days. A song plays and it is you. Food tastes good and I wish you were here to try it. Something funny happens and you are the first person I want to tell.</p>
-    <p>So I made you this garden. It does not fix the distance. It does not bring you closer. But every flower here is real proof that someone sat down, thought of you, and built something soft just for you.</p>
+    <p>No soil, no sun, yet here it grows,<br>too far to hold, but close in thought.<br>Guess what blooms when I miss you most?<br>A garden that never wilts.</p>
     <p>If you are reading this, I hope you smile. That is the whole point of this page.</p>
     <p class="sign">— always thinking of you</p>
   </div>
@@ -1217,7 +1221,7 @@
      letter at TYPE_CPS, so the typing is visibly in progress for
      seconds even in a browser whose frames stall. */
   var MESSAGES = [
-    'If I had a single flower for every time I think about you, I could walk forever in my garden.',
+    'No soil, no sun, yet here it grows, too far to hold, but close in thought. Guess what blooms when I miss you most? A garden that never wilts.',
     'A flower cannot blossom without sunshine, and a man cannot live without love.'
   ];
   var lastShown = null;
@@ -1282,7 +1286,12 @@
     var w = canvas.clientWidth || (stage.clientWidth - 12);
     if(!w || w < 40) return;
     var dp = DETAIL_LEVELS[detailLevel];
-    var newCols = clamp(Math.round(w / dp.div), 48, dp.maxCols);
+    var newCols = clamp(Math.round(w / dp.div), 28, dp.maxCols);
+    /* on a phone the cells must stay big enough to read: cap the
+       column count so a character is never narrower than 9px on a
+       narrow screen (7px on wider screens), even at 4K/8K */
+    var minCell = (w < 600 ? 9 : 7);
+    newCols = Math.min(newCols, Math.max(28, Math.floor(w / minCell)));
     cellW = w / newCols;
     cellH = cellW * 1.98;
     var newScale = Math.max(1, (newCols - 2) / 3.5);
