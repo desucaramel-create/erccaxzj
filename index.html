@@ -292,12 +292,10 @@
 <div class="modal" id="letterModal" role="dialog" aria-modal="true" aria-label="A letter I never sent" aria-hidden="true">
   <div class="modal-card letter-modal-card">
     <button class="modal-close" type="button" data-close aria-label="Close letter modal">✕</button>
-    <p class="dear">Hey,</p>
     <p>I miss you. Like, a lot. More than I know how to say in a normal chat.</p>
     <p>I keep thinking about you in the middle of normal days. A song plays and it is you. Food tastes good and I wish you were here to try it. Something funny happens and you are the first person I want to tell.</p>
     <p>No soil, no sun, yet here it grows,<br>too far to hold, but close in thought.<br>Guess what blooms when I miss you most?<br>A garden that never wilts.</p>
     <p>If you are reading this, I hope you smile. That is the whole point of this page.</p>
-    <p class="sign">— always thinking of you</p>
   </div>
 </div>
 
@@ -1290,7 +1288,7 @@
     /* on a phone the cells must stay big enough to read: cap the
        column count so a character is never narrower than 9px on a
        narrow screen (7px on wider screens), even at 4K/8K */
-    var minCell = (w < 600 ? 9 : 7);
+    var minCell = (w < 600 ? 12 : 7);
     newCols = Math.min(newCols, Math.max(28, Math.floor(w / minCell)));
     cellW = w / newCols;
     cellH = cellW * 1.98;
@@ -1311,7 +1309,8 @@
     chars = new Uint16Array(cols * rows);
     colors = new Uint16Array(cols * rows);
     zbuf = new Float32Array(cols * rows);
-    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost * 4) / 4;
+    var phoneBoost = (w < 600 ? 1.5 : 1);
+    var K = Math.round(clamp(newScale / 24.0, 0.6, 1.6) * dp.kBoost * phoneBoost * 4) / 4;
     if(!scene || scene.K !== K) scene = buildScene(K);
     /* a refit clears the canvas, so repaint at once when the loop
        is already running instead of waiting for the next frame */
@@ -1352,6 +1351,7 @@
   var spinAccum = 0, spinStamp = 0;
   function currentAng(now){
     var secs = spinAccum + (spinOn ? (now - spinStamp) / 1000 : 0);
+    if((window.innerWidth || 0) < 600) return 0.65 * Math.sin(secs * 0.4);
     return SPIN_SPEED * secs;
   }
   function toggleSpin(){
@@ -1382,7 +1382,7 @@
   function poster(){
     /* one fully-bloomed frame, painted synchronously, so the stage is
        never an empty rectangle even before the loop's first frame */
-    if(scene && !lastFrameAt){ try{ renderFrame(6.0, 0.8); }catch(e){} }
+    if(scene && !lastFrameAt){ try{ renderFrame(6.0, 0); }catch(e){} }
   }
   function startLoop(){
     if(started) return;
