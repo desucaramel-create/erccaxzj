@@ -504,6 +504,9 @@
                 tone: tone || 0, two: two !== false, ov: ov || null, zb: zb || 0});
     }
     var twoPi = 2 * Math.PI;
+    /* on a phone the flowers read bigger, so the dome fills in on a
+       coarse grid instead of going thin and sparse at the top */
+    var phoneBig = ((window.innerWidth || 0) < 600 ? 1.3 : 1);
     var i, j, k;
 
     /* the wish list: 8 roses, 2 sunflowers, 3 lilies, 5 sakura,
@@ -523,7 +526,7 @@
     var placed = [], slots = [];
     var shi = Math.sin(86 * Math.PI / 180);
     order.forEach(function(idx){
-      var kind = wish[idx][0], pal = wish[idx][1], R = wish[idx][2];
+      var kind = wish[idx][0], pal = wish[idx][1], R = wish[idx][2] * phoneBig;
       var slo = Math.sin((kind === TULIP ? 40 : 12) * Math.PI / 180);
       var factor = 0.82, pos = null, d = null;
       for(var attempt=0; attempt<480; attempt++){
@@ -881,6 +884,7 @@
   var cols = 0, rows = 0, scale = 1, cellW = 8, cellH = 16, fontPx = 13, cssW = 0, cssH = 0;
   var chars = null, colors = null, zbuf = null;
   var scene = null;
+  var dynCache = null, dynCacheAt = -1e9;
   var cam = {ca:1, sa:0, ct:1, st:0, cx:0, cy:0, sxs:1};
 
   function plot(col, row, z, chCode, color){
@@ -1154,7 +1158,11 @@
       if(g > 0.02) rasterFlower(fl, g, t);
     }
     drawPoints(scene.pts);
-    drawPoints(dynamicPoints(t, scene.K));
+    /* the ribbon, cords and tag barely move (a slow 0.03 sway), so
+       rebuild them at most every 100ms instead of allocating a fresh
+       point list every single frame — that churn was lagging phones */
+    if(!dynCache || (t - dynCacheAt) > 0.1){ dynCache = dynamicPoints(t, scene.K); dynCacheAt = t; }
+    drawPoints(dynCache);
 
     var show = clamp((t - 2.5) / 2.0, 0, 1);
     if(show > 0){
@@ -1288,7 +1296,7 @@
     /* on a phone the cells must stay big enough to read: cap the
        column count so a character is never narrower than 9px on a
        narrow screen (7px on wider screens), even at 4K/8K */
-    var minCell = (w < 600 ? 12 : 7);
+    var minCell = (w < 600 ? 9 : 7);
     newCols = Math.min(newCols, Math.max(28, Math.floor(w / minCell)));
     cellW = w / newCols;
     cellH = cellW * 1.98;
@@ -1340,12 +1348,11 @@
        from wall-clock time (performance.now): the spin angle is the
        spin speed times the real seconds spent spinning, the bloom,
        hearts, petals and fireflies are functions of the scene clock.
-       The loop is driven by requestAnimationFrame AND by a plain
-       setInterval timer, and it never pauses for a hidden/occluded
-       document — so frames keep flowing, with the angle correct for
-       "now", even when animation frames stall (background tabs,
-       battery saver, screenshot-style browsers). The tap replays
-       the bloom from the top and starts the typewriter. ======== */
+       The loop is driven by requestAnimationFrame alone, so it runs
+       at the screen's own refresh (60Hz or 120Hz) and pauses when
+       the tab is hidden — the angle stays correct for "now" when it
+       resumes. The tap replays the bloom from the top and starts
+       the typewriter. ======== */
   var startAt = null, spinOn = true, started = false, opened = false;
   var lastHint = null, lastFrameAt = 0, lastStepAt = 0;
   var spinAccum = 0, spinStamp = 0;
@@ -1361,8 +1368,8 @@
     spinStamp = now;
   }
   function step(now){
-    if(now - lastStepAt < 12) return; /* rAF + timer both call in; don't double-paint */
-    lastStepAt = now;
+    /* rAF drives the pace now, so the bouquet follows the screen's
+       own refresh (60Hz or 120Hz) instead of a fixed cap */
     lastFrameAt = now;
     if(!scene){ try{ fit(); }catch(e){} if(!scene) return; }
     var t = (now - startAt) / 1000;
@@ -1417,13 +1424,9 @@
   };
   startLoop();
   window.addEventListener('load', function(){ startLoop(); poster(); });
-  /* the wall-clock driver: paints a frame every ~90 ms no matter what
-     animation frames are doing, so the spin, hearts, petals and
-     fireflies visibly move in any browser */
-  setInterval(function(){
-    if(!started || reduceMotion) return;
-    step(performance.now());
-  }, 90);
+  /* no fallback timer: the loop above is the only driver, so the
+     bouquet follows the screen's refresh (60Hz or 120Hz) and stops
+     cleanly when the tab is hidden instead of painting at ~11fps */
   /* coming back to the tab: repaint at once with the current
      wall-clock angle instead of waiting for the next tick */
   document.addEventListener('visibilitychange', function(){
