@@ -36,6 +36,14 @@ approved values in the page):
     renderer uses these baked shapes for the Python scene; its
     own SPEC/makeTables stay as the fallback when no baked data
     is present.
+  * Phone flowers (phone_flowers, baked as "flowersPhone"): on a
+    ~390px phone the grid is only 43 columns wide, so a flower
+    head is ~8-12 cells and the retouched details do not resolve.
+    The phone set keeps the same placed positions (so every stem
+    still lands under its own flower), fewer heads, radii already
+    scaled 1.95x (1.5x the page's old 1.3 phone size), so a rose
+    is ~16 cells wide and a sunflower ~19. The page picks this
+    set on narrow screens; desktop keeps all 27 flowers.
 
 Usage:
   python3 bouqet.py                 -- bake the scene, write bouquet-data.json
@@ -85,6 +93,12 @@ BAKE_K = 1.5
 TONE_LIFT = 0.12
 LAV_EL_BASE, LAV_EL_SPAN = 46.0, 12.0   # was 48 + 32
 LAV_R_MIN, LAV_R_MAX = 0.86, 0.94       # was 0.95 - 1.07
+# Phone heads: total factor against the baked radius. The page used
+# to scale phone heads 1.3x; 1.95 is 1.5x that size, so a rose goes
+# from ~11 cells wide to ~16 on a 43-column phone grid and a
+# sunflower from ~13 to ~19, and the swirl, the solid disc and the
+# star have room to show. See phone_flowers below.
+PHONE_HEAD_TOTAL = 1.95
 
 # ------------------------------------------------------------------- rng
 # mulberry32, exactly as the page's makeRng(21). Every value is kept
@@ -615,6 +629,48 @@ def build_scene(K, tone_lift=0.0,
             "sparkles": sparkles, "flies": flies, "stars": stars, "K": K}
 
 
+def phone_flowers(flowers):
+    """The phone flower set: the same placed flowers, fewer and
+    larger heads, for narrow screens.
+
+    The page's old phone size (baked radius x 1.3) left each head
+    ~8-12 cells wide on a 43-column phone grid, so the retouched
+    details -- the rose swirl, the sunflower disc, the lily star --
+    did not resolve and Carmel said the flower still was not clear.
+    This set scales every kept head to PHONE_HEAD_TOTAL (1.95x the
+    baked radius, 1.5x the old phone size) and keeps a flower only
+    when its centre stays outside every already-kept neighbour's
+    head: distance >= max(0.5 * (RA + RB), 0.95 * max(RA, RB)).
+    That keeps 11 heads -- 2 sunflowers, 2 lilies, 7 roses -- with
+    no head's heart or disc hidden inside a neighbour. Positions,
+    axes and seeds are the same as the main scene, so every stem
+    baked into the points still lands under its own flower; only
+    the radius changes, and the bloom delays are re-spaced by
+    height rank so the smaller set still blooms bottom-to-top
+    without a pause. Desktop is untouched: it uses the full list."""
+    order = sorted(range(len(flowers)), key=lambda i: -flowers[i]["R"])
+    kept = []
+    for i in order:
+        f = flowers[i]
+        nR = f["R"] * PHONE_HEAD_TOTAL
+        ok = True
+        for j in kept:
+            mR = flowers[j]["R"] * PHONE_HEAD_TOTAL
+            if vdist(f["pos"], flowers[j]["pos"]) < \
+                    max(0.5 * (nR + mR), 0.95 * max(nR, mR)):
+                ok = False
+                break
+        if ok:
+            kept.append(i)
+    out = []
+    for rank, i in enumerate(sorted(kept, key=lambda i: flowers[i]["pos"][1])):
+        f = dict(flowers[i])
+        f["R"] = f["R"] * PHONE_HEAD_TOTAL
+        f["delay"] = 0.45 + rank * 0.085 + (f["seed"] % 0.12)
+        out.append(f)
+    return out
+
+
 # ------------------------------------------------------------- output
 def pack_pts(flat):
     """Pack the flat integer point array (stride 11) into a short
@@ -693,6 +749,11 @@ def to_compact(scene, tone_lift):
                 [round(v, 4) for v in f["axis"]],
                 round(f["seed"], 4), round(f["delay"], 4)]
                for f in scene["flowers"]]
+    phone = [[f["kind"], f["pal"], round(f["R"], 4),
+              [round(v, 4) for v in f["pos"]],
+              [round(v, 4) for v in f["axis"]],
+              round(f["seed"], 4), round(f["delay"], 4)]
+             for f in phone_flowers(scene["flowers"])]
     return {
         "k": scene["K"],
         "toneLift": tone_lift,
@@ -701,6 +762,7 @@ def to_compact(scene, tone_lift):
         "ptsFmt": "d8",
         "n": n,
         "flowers": flowers,
+        "flowersPhone": phone,
         "shapes": [flower_shape(k) for k in range(5)],
         "babies": [[round(v, 4) for v in b] for b in scene["babies"]],
         "sparkles": [[round(v, 4) for v in s] for s in scene["sparkles"]],
@@ -740,8 +802,9 @@ def main(argv):
         with open(out, "w", encoding="utf-8") as fh:
             json.dump(data, fh, separators=(",", ":"))
         import os
-        print("baked scene: K=%s pts=%d flowers=%d bytes=%d -> %s" %
+        print("baked scene: K=%s pts=%d flowers=%d phoneFlowers=%d bytes=%d -> %s" %
               (BAKE_K, len(scene["pts"]), len(scene["flowers"]),
+               len(phone_flowers(scene["flowers"])),
                os.path.getsize(out), out))
 
 
