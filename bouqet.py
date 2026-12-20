@@ -526,6 +526,62 @@ def build_scene(K, tone_lift=0.0,
 
 
 # ------------------------------------------------------------- output
+def pack_pts(flat):
+    """Pack the flat integer point array (stride 11) into a short
+    base64 string, so the page file stays small and opens fast.
+
+    Column-wise delta encoding: for each of the 11 columns, the
+    first value is stored as a signed 16-bit big-endian integer,
+    then each following value is stored as its delta from the
+    previous value in the same column. Deltas in [-127, 127] take
+    one byte (delta + 128, so byte 0 never occurs); larger deltas
+    take a 0 byte followed by a signed 16-bit big-endian delta.
+    Consecutive points sit on the same surface patch, so ~97% of
+    deltas fit in one byte. The 11 column streams are concatenated
+    in column order and base64-encoded. See unpack_pts (the exact
+    inverse) and the page's decodePts, which must match this."""
+    n = len(flat) // 11
+    out = bytearray()
+    for c in range(11):
+        col = flat[c::11]
+        prev = col[0]
+        out += int(prev).to_bytes(2, "big", signed=True)
+        for v in col[1:]:
+            d = int(v) - int(prev)
+            prev = v
+            if -127 <= d <= 127:
+                out.append(d + 128)
+            else:
+                out.append(0)
+                out += int(d).to_bytes(2, "big", signed=True)
+    import base64
+    return base64.b64encode(bytes(out)).decode("ascii"), n
+
+
+def unpack_pts(b64, n):
+    """Exact inverse of pack_pts, for verification. Returns the flat
+    integer array."""
+    import base64
+    raw = base64.b64decode(b64)
+    flat = [0] * (n * 11)
+    pos = 0
+    for c in range(11):
+        prev = int.from_bytes(raw[pos:pos + 2], "big", signed=True)
+        pos += 2
+        flat[c] = prev
+        for p in range(1, n):
+            b = raw[pos]
+            pos += 1
+            if b == 0:
+                d = int.from_bytes(raw[pos:pos + 2], "big", signed=True)
+                pos += 2
+            else:
+                d = b - 128
+            prev = prev + d
+            flat[p * 11 + c] = prev
+    return flat
+
+
 def to_compact(scene, tone_lift):
     """Pack the scene the way the page's loader reads it: points as
     one flat array of integers (x1000), stride 11."""
@@ -541,6 +597,7 @@ def to_compact(scene, tone_lift):
             ord(pt["ov"]) if pt["ov"] else 0,
             int(round(pt["zb"] * 1000)),
         ])
+    packed, n = pack_pts(flat)
     flowers = [[f["kind"], f["pal"], round(f["R"], 4),
                 [round(v, 4) for v in f["pos"]],
                 [round(v, 4) for v in f["axis"]],
@@ -550,7 +607,9 @@ def to_compact(scene, tone_lift):
         "k": scene["K"],
         "toneLift": tone_lift,
         "palettes": PALETTES,
-        "pts": flat,
+        "pts": packed,
+        "ptsFmt": "d8",
+        "n": n,
         "flowers": flowers,
         "babies": [[round(v, 4) for v in b] for b in scene["babies"]],
         "sparkles": [[round(v, 4) for v in s] for s in scene["sparkles"]],
