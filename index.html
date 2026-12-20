@@ -1573,6 +1573,8 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
       var hintA = clamp((11.0 - t) / 2.0, 0, 1);
       if(!spinOn) hintA = Math.max(hintA, 0.9);
       var hintTxt = spinOn ? 'tap the bouquet to pause the spin' : 'spin paused — tap the bouquet to spin again';
+      /* TEMP DEBUG, remove before handover: show the cycle clock */
+      hintTxt += ' | t=' + t.toFixed(1) + ' blow=' + ss(BLOW_START, BLOW_END, t % CYCLE).toFixed(2);
       if(hintTxt !== lastHint){ lastHint = hintTxt; hintEl.textContent = hintTxt; }
       hintEl.style.opacity = hintA.toFixed(2);
     }
