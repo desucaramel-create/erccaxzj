@@ -37,13 +37,28 @@ approved values in the page):
     own SPEC/makeTables stay as the fallback when no baked data
     is present.
   * Phone flowers (phone_flowers, baked as "flowersPhone"): on a
-    ~390px phone the grid is only 43 columns wide, so a flower
-    head is ~8-12 cells and the retouched details do not resolve.
-    The phone set keeps the same placed positions (so every stem
-    still lands under its own flower), fewer heads, radii already
-    scaled 1.95x (1.5x the page's old 1.3 phone size), so a rose
-    is ~16 cells wide and a sunflower ~19. The page picks this
-    set on narrow screens; desktop keeps all 27 flowers.
+    ~390px phone the grid is only 43 columns wide, and Carmel's
+    phone screenshot showed the 11-head set still reading as one
+    dense blob of symbols -- the heads packed into a dome blend
+    into each other, so making them a little bigger again would
+    not fix it. The phone set is now a different layout, not just
+    bigger heads: 3 GIANT heads, each 25-29 cells wide on the
+    43-column grid, spaced apart with clear dark gaps between
+    them -- one big sunflower on top, two roses low left and
+    right -- so each flower reads on its own and fills a large
+    part of the screen. Five giant heads were tried first, but
+    the real-render smoke test showed the two low corner heads
+    buried in the stem and cone band and the two roses touching
+    each other in the middle: a 43-by-26 grid cannot fit five
+    heads this big with real dark gaps, so the set was cut to
+    three. The heads face the camera (axes mostly +z) instead
+    of pointing radially out of a dome, and their positions were
+    checked against the page's real projection (see the geometry
+    notes in phone_flowers) and against the actual raster crop,
+    which is the judge -- the ellipse-gap metric was found to
+    understate how much two heads overlap. The stems, leaves,
+    cone and bow stay as baked in the shared points; desktop
+    keeps all 27 flowers.
 
 Usage:
   python3 bouqet.py                 -- bake the scene, write bouquet-data.json
@@ -93,12 +108,12 @@ BAKE_K = 1.5
 TONE_LIFT = 0.12
 LAV_EL_BASE, LAV_EL_SPAN = 46.0, 12.0   # was 48 + 32
 LAV_R_MIN, LAV_R_MAX = 0.86, 0.94       # was 0.95 - 1.07
-# Phone heads: total factor against the baked radius. The page used
-# to scale phone heads 1.3x; 1.95 is 1.5x that size, so a rose goes
-# from ~11 cells wide to ~16 on a 43-column phone grid and a
-# sunflower from ~13 to ~19, and the swirl, the solid disc and the
-# star have room to show. See phone_flowers below.
-PHONE_HEAD_TOTAL = 1.95
+# Phone heads: the giant phone layout (see phone_flowers below).
+# The radii are absolute -- the page applies no extra multiplier
+# to the baked flowersPhone set. The sunflower is ~29 cells wide
+# and each rose ~25 cells wide on a 43-column phone grid, with
+# real dark gaps between them (checked on the actual raster crop,
+# not just on the ellipse metric).
 
 # ------------------------------------------------------------------- rng
 # mulberry32, exactly as the page's makeRng(21). Every value is kept
@@ -630,44 +645,59 @@ def build_scene(K, tone_lift=0.0,
 
 
 def phone_flowers(flowers):
-    """The phone flower set: the same placed flowers, fewer and
-    larger heads, for narrow screens.
+    """The phone flower set: 3 GIANT heads in a loose arrangement,
+    for narrow screens. This replaces the old 11-head dome set:
+    Carmel's phone screenshot showed the 11 heads still reading
+    as one dense blob of symbols, so a different layout was
+    needed, not just bigger heads in the same dome.
 
-    The page's old phone size (baked radius x 1.3) left each head
-    ~8-12 cells wide on a 43-column phone grid, so the retouched
-    details -- the rose swirl, the sunflower disc, the lily star --
-    did not resolve and Carmel said the flower still was not clear.
-    This set scales every kept head to PHONE_HEAD_TOTAL (1.95x the
-    baked radius, 1.5x the old phone size) and keeps a flower only
-    when its centre stays outside every already-kept neighbour's
-    head: distance >= max(0.5 * (RA + RB), 0.95 * max(RA, RB)).
-    That keeps 11 heads -- 2 sunflowers, 2 lilies, 7 roses -- with
-    no head's heart or disc hidden inside a neighbour. Positions,
-    axes and seeds are the same as the main scene, so every stem
-    baked into the points still lands under its own flower; only
-    the radius changes, and the bloom delays are re-spaced by
-    height rank so the smaller set still blooms bottom-to-top
-    without a pause. Desktop is untouched: it uses the full list."""
-    order = sorted(range(len(flowers)), key=lambda i: -flowers[i]["R"])
-    kept = []
-    for i in order:
-        f = flowers[i]
-        nR = f["R"] * PHONE_HEAD_TOTAL
-        ok = True
-        for j in kept:
-            mR = flowers[j]["R"] * PHONE_HEAD_TOTAL
-            if vdist(f["pos"], flowers[j]["pos"]) < \
-                    max(0.5 * (nR + mR), 0.95 * max(nR, mR)):
-                ok = False
-                break
-        if ok:
-            kept.append(i)
+    Layout (scene units; the phone grid is 43 columns wide, 26
+    rows tall, and a head's width in cells is about 54 * R):
+      SUN    ( 0.00, 0.85, 0.32) R 0.54  ~29 cells wide
+      ROSE L (-0.62,-0.10, 0.28) R 0.52  ~25 cells wide
+      ROSE R ( 0.62,-0.10, 0.28) R 0.52  ~25 cells wide
+    One big sunflower on top, two roses low left and right, with
+    the bow and the middle of the wrap cone showing in the gap
+    between the roses. The heads face the camera (axes mostly
+    +z) instead of pointing radially out of a dome, so each face
+    reads fully. A 5-head version (a lily and a sakura low in the
+    corners) was tried first: the real-render smoke test showed
+    the two low heads buried in the stem and cone band and the
+    roses touching each other in the middle, so the set was cut
+    to three -- a 43-by-26 grid cannot fit five heads this big
+    with real dark gaps. The positions were checked against the
+    page's real projection (43 cols, scale 11.71, tilt 0.30,
+    sway +/-0.65 rad) and against the actual raster crop: at
+    rest the sunflower's bottom tip sits in the middle gap
+    between the roses with a few dark columns on either side,
+    and the roses leave a ~5-column dark gap between their
+    inner edges; at the sway extremes the heads swing but do
+    not merge. The stems, leaves, cone and bow are the shared
+    baked points, unchanged; desktop is untouched: it uses the
+    full 27-flower list.
+
+    The `flowers` argument is ignored now -- the giant heads do
+    not sit on the dome positions, so keeping the old signature
+    would be a lie. Delays are re-spaced by height rank so the
+    smaller set still blooms bottom-to-top without a pause."""
+    giant = [
+        # kind, palette, R, pos, seed
+        (SUN, "SUN_PETAL", 0.54, [0.00, 0.85, 0.32], 0.5),
+        (ROSE, "ROSE_RED", 0.52, [-0.62, -0.10, 0.28], 1.7),
+        (ROSE, "ROSE_BLUSH", 0.52, [0.62, -0.10, 0.28], 2.9),
+    ]
     out = []
-    for rank, i in enumerate(sorted(kept, key=lambda i: flowers[i]["pos"][1])):
-        f = dict(flowers[i])
-        f["R"] = f["R"] * PHONE_HEAD_TOTAL
-        f["delay"] = 0.45 + rank * 0.085 + (f["seed"] % 0.12)
-        out.append(f)
+    for rank, (kind, pal, R, pos, seed) in enumerate(
+            sorted(giant, key=lambda g: g[3][1])):
+        # Face the camera, tilted slightly outward so the bouquet
+        # keeps a little depth instead of looking pasted flat.
+        ax = norm([pos[0] * 0.25, (pos[1] - 0.14) * 0.2, 1.0])
+        out.append({
+            "kind": kind, "pal": PAL_ID[pal], "R": R,
+            "pos": pos, "axis": ax,
+            "seed": seed,
+            "delay": 0.45 + rank * 0.085 + (seed % 0.12),
+        })
     return out
 
 
