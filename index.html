@@ -447,7 +447,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
      the bouquet is gone. ss() is the smoothstep the bloom code uses,
      blowHash() is a deterministic per-cell hash so the thinning
      does not flicker frame to frame. */
-  var CYCLE = 10.0, BLOW_START = 5.8, BLOW_END = 8.6;
+  var CYCLE = 10.0, BLOW_START = 5.0, BLOW_END = 9.0;
   function ss(a, b, x){ var k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }
   function blowHash(n){ var h = ((n * 2654435761) >>> 0); h = (h ^ (h >>> 13)) >>> 0; return h / 4294967296; }
   function coneR(y){ return Math.max(R0, R0 + KC * (y - Y0)); }
@@ -1018,7 +1018,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     var f = CAM_DIST / (CAM_DIST - ztC);
     var fx = cam.cx + (CEN[0] * cam.ca - CEN[2] * cam.sa) * f * cam.sxs;
     var fy = cam.cy - ((CEN[1] - PIVOT_Y) * cam.ct - (CEN[0] * cam.sa + CEN[2] * cam.ca) * cam.st) * f * scale;
-    fx += blow * blow * 16; fy -= blow * blow * 8;
+    fx += blow * blow * 22; fy -= blow * blow * 10;
     var rx = CORE_R * f * cam.sxs * (1 - blow * 0.4), ry = CORE_R * f * scale * (1 - blow * 0.4);
     var r0 = Math.max(0, Math.floor(fy - ry) - 1), r1 = Math.min(rows, Math.floor(fy + ry) + 2);
     var c0 = Math.max(0, Math.floor(fx - rx) - 1), c1 = Math.min(cols, Math.floor(fx + rx) + 2);
@@ -1042,7 +1042,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
         var h = ((Math.floor((xo + 4) * 20) * 73856093) ^ (Math.floor((yw + 4) * 20) * 19349663) ^ (Math.floor((zo + 4) * 20) * 83492791)) & 7;
         var dot = dx * LX - dy * LY + nzv * LZ;
         var b = clamp(0.30 + 0.35 * Math.max(0, dot) + (h - 3.5) * 0.035, 0, 0.999);
-        if(blowHash(idx * 3 + 11) < blow * 0.9 + grow * 0.85) continue;
+        if(blowHash(idx * 3 + 11) < blow * 0.97 + grow * 0.9) continue;
         zbuf[idx] = zz;
         chars[idx] = CORE_SHADE.charCodeAt(Math.floor(b * CORE_SHADE.length));
         colors[idx] = palAt(b, CORE_GREEN);
@@ -1055,15 +1055,15 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     var n = list.length;
     for(var i=0;i<n;i++){
       var pt = list[i];
-      if(blowHash(i * 7 + 5) < blow * 0.9 + grow * 0.85) continue;
+      if(blowHash(i * 7 + 5) < blow * 0.97 + grow * 0.9) continue;
       var xr = pt.x * cam.ca - pt.z * cam.sa;
       var zr = pt.x * cam.sa + pt.z * cam.ca;
       var yp = pt.y - PIVOT_Y;
       var yt = yp * cam.ct - zr * cam.st;
       var zt = yp * cam.st + zr * cam.ct;
       var f = CAM_DIST / (CAM_DIST - zt);
-      var col = Math.floor(cam.cx + xr * f * cam.sxs + blow * blow * 20 + Math.sin(pt.x * 13 + pt.y * 7) * blow * 3);
-      var row = Math.floor(cam.cy - yt * f * scale - blow * blow * 10);
+      var col = Math.floor(cam.cx + xr * f * cam.sxs + blow * blow * 28 + Math.sin(pt.x * 13 + pt.y * 7) * blow * 3);
+      var row = Math.floor(cam.cy - yt * f * scale - blow * blow * 14);
       if(row < 0 || row >= rows || col < 0 || col >= cols) continue;
       var zz = zt + pt.zb;
       var idx = row * cols + col;
@@ -1093,8 +1093,8 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     var fx = cam.cx + xr * f * cam.sxs;
     var fy = cam.cy - yt * f * scale;
     var fb = ss(BLOW_START + (fl.seed % 0.4), BLOW_END, t);
-    fx += fb * fb * 28 + Math.sin(fl.seed * 7 + t * 3) * fb * 2;
-    fy -= fb * fb * 12;
+    fx += fb * fb * 36 + Math.sin(fl.seed * 7 + t * 3) * fb * 2;
+    fy -= fb * fb * 16;
     var R = fl.R * g * (1.0 + 0.03 * Math.sin(t * 1.6 + fl.seed));
     var dim = -0.4 * (1.0 - clamp((zt + 0.6) / 1.2, 0, 1));
     var pal = fl.pal, npal = pal.length;
@@ -1123,7 +1123,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
           var seam = (Math.abs(Math.abs(xn) - 0.33) < 0.12 && v > 0.3) ? -0.25 : 0.0;
           var rim = (Math.abs(xn) > 0.84 || v < 0.06) ? -0.25 : 0.0;
           var bT = clamp(0.52 - 0.3 * xn + 0.1 * v + seam + rim + dim, 0, 0.999);
-          if(fb > 0 && blowHash(idx * 3 + 23) < fb * 0.98) continue;
+          if(fb > 0 && blowHash(idx * 3 + 23) < fb * 0.99) continue;
           zbuf[idx] = zt + 0.03;
           chars[idx] = PS.charCodeAt(Math.floor(bT * NP));
           colors[idx] = palAt(bT, pal);
@@ -1252,7 +1252,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
           ch = PS.charCodeAt(Math.floor(b * NP));
           color = palAt(b, pal);
         }
-        if(fb > 0 && blowHash(idx * 3 + 31) < fb * 0.98) continue;
+        if(fb > 0 && blowHash(idx * 3 + 31) < fb * 0.99) continue;
         zbuf[idx] = zc;
         chars[idx] = ch;
         colors[idx] = color;
