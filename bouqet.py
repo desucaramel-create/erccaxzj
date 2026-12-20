@@ -27,6 +27,15 @@ approved values in the page):
     tip radius 0.86-0.94 instead of 48-80 degrees / 0.95-1.07),
     so their tips stay inside the dome instead of rising above it
     as thin stray dotted streaks.
+  * Flower shapes (flower_shape, baked as "shapes"): the retouch
+    so each flower reads as itself at a glance -- roses with a
+    dark heart and strong spiral arms, sunflowers with a solid
+    dark centre disc and sharp yellow petal lobes, lilies as a
+    clear six-point star with bright tips and a gold star centre.
+    Daisies and sakura keep their original profiles. The page's
+    renderer uses these baked shapes for the Python scene; its
+    own SPEC/makeTables stay as the fallback when no baked data
+    is present.
 
 Usage:
   python3 bouqet.py                 -- bake the scene, write bouquet-data.json
@@ -158,6 +167,87 @@ def cone_r(y):
 
 
 # ------------------------------------------------------------ the scene
+# Flower-head shapes, retouched so each flower reads as itself at a
+# glance (Carmel: "the flowers don't look like flowers"). The page
+# rasterises each flower head at runtime from these tables -- the
+# silhouette (reach), the petal shading (tone), the centre disc
+# (cr + cpal), and the per-kind extras (rose swirl, sunflower solid
+# centre, lily star centre). Daisy and sakura keep the profiles the
+# page's makeTables always had; only rose, sunflower and lily change.
+NTAB = 96
+
+
+def flower_shape(kind):
+    """The retouched shape of one flower kind, as baked data.
+
+    Returns a dict the page's Flower constructor reads directly:
+    reach/tone are 96-entry tables over the angle around the flower
+    face, cr/base/slope/cup/petals/cpal are the old SPEC values,
+    swirl is the rose spiral [turns, dark below, dark amount,
+    light above, light amount, dark-centre radius, dark-centre
+    amount] (rose only), and center is 'solid' for the sunflower's
+    dark disc or 'star' for the lily's gold centre star."""
+    reach, tone = [], []
+    if kind == ROSE:
+        cr, base, slope, cup, petals, cpal = 0.0, 0.50, 0.0, 0.45, 0, None
+        for i in range(NTAB):
+            ph = (i + 0.5) / NTAB * TWO_PI
+            reach.append(0.88 + 0.12 * math.cos(5 * ph))
+            tone.append(0.0)
+        swirl = [3.5, 0.30, 0.42, 0.78, 0.24, 0.18, 0.30]
+        center = None
+    elif kind == SUN:
+        cr, base, slope, cup, petals, cpal = 0.46, 0.50, 0.30, 0.10, 18, "SUN_CENTER"
+        for i in range(NTAB):
+            ph = (i + 0.5) / NTAB * TWO_PI
+            c = abs(math.cos(9 * ph))
+            reach.append(0.52 + 0.48 * c ** 1.6)
+            tone.append(0.22 * (c - 0.5))
+        swirl = None
+        center = "solid"
+    elif kind == DAISY:
+        cr, base, slope, cup, petals, cpal = 0.30, 0.62, 0.15, 0.10, 13, "GOLD_CENTER"
+        for i in range(NTAB):
+            ph = (i + 0.5) / NTAB * TWO_PI
+            c = abs(math.cos(13 * ph / 2))
+            reach.append(0.34 + 0.66 * c ** 1.2)
+            tone.append(0.14 * (c - 0.5))
+        swirl = None
+        center = None
+    elif kind == SAKURA:
+        cr, base, slope, cup, petals, cpal = 0.13, 0.56, 0.35, 0.05, 5, "SAKURA_CENTER"
+        for i in range(NTAB):
+            ph = (i + 0.5) / NTAB * TWO_PI
+            pa = (ph * 5 / TWO_PI) % 1.0
+            r = 0.64 + 0.36 * max(0.0, math.sin(math.pi * pa)) ** 0.6
+            dn = abs(pa - 0.5)
+            if dn < 0.07:
+                r -= 0.18 * (1 - dn / 0.07)
+            reach.append(r)
+            tone.append(-0.20 * math.exp(-(((pa - 0.5) / 0.09) ** 2)))
+        swirl = None
+        center = None
+    elif kind == LILY:
+        cr, base, slope, cup, petals, cpal = 0.15, 0.50, 0.35, 0.10, 6, "LILY_CENTER"
+        for i in range(NTAB):
+            ph = (i + 0.5) / NTAB * TWO_PI
+            c = abs(math.cos(3 * ph))
+            reach.append(0.12 + 0.88 * c ** 2.6)
+            tone.append(0.28 * c ** 2.0 - 0.12)
+        swirl = None
+        center = "star"
+    else:
+        raise ValueError("unknown flower kind %r" % (kind,))
+    return {
+        "reach": [round(v, 3) for v in reach],
+        "tone": [round(v, 3) for v in tone],
+        "cr": round(cr, 3), "base": round(base, 3),
+        "slope": round(slope, 3), "cup": round(cup, 3),
+        "petals": petals, "cpal": cpal,
+        "swirl": swirl, "center": center,
+    }
+
+
 def build_scene(K, tone_lift=0.0,
                 lav_el_base=48.0, lav_el_span=32.0,
                 lav_r_min=0.95, lav_r_max=1.07):
@@ -611,6 +701,7 @@ def to_compact(scene, tone_lift):
         "ptsFmt": "d8",
         "n": n,
         "flowers": flowers,
+        "shapes": [flower_shape(k) for k in range(5)],
         "babies": [[round(v, 4) for v in b] for b in scene["babies"]],
         "sparkles": [[round(v, 4) for v in s] for s in scene["sparkles"]],
         "flies": [[round(v, 4) for v in f] for f in scene["flies"]],
