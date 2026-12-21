@@ -909,14 +909,14 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
        blob. Bigger heads, spread further apart, and the filler points
        that sit on top of a head are dropped, so each head reads as
        its own flower face with a real gap between heads. */
-    var rScale = (phone && d.flowersPhone) ? 1.25 : (phone ? 1.3 : 1);
+    var rScale = (phone && d.flowersPhone) ? 1.12 : (phone ? 1.3 : 1);
     var flowers = [], i;
     for(i=0;i<flowerList.length;i++){
       var f = flowerList[i];
       var pos = [f[3][0], f[3][1], f[3][2]];
       if(phone && d.flowersPhone){
-        if(f[0] === 1){ pos[1] += 0.13; }
-        else { pos[0] += (pos[0] < 0 ? -0.16 : 0.16); pos[1] -= 0.12; }
+        if(f[0] === 1){ pos[1] += 0.06; }
+        else { pos[0] += (pos[0] < 0 ? -0.07 : 0.07); pos[1] -= 0.05; }
       }
       var fl = new Flower(f[0], pos, f[4], PYTHON_PALETTES[f[1]] || GREENS,
                           f[2]*rScale, f[5], f[6],
@@ -932,12 +932,12 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
         for(var fi=0; fi<flowers.length; fi++){
           var fp = flowers[fi].pos, fr = flowers[fi].R;
           var dx = px-fp[0], dy = py-fp[1], dz = pz-fp[2];
-          if(dx*dx + dy*dy + dz*dz < (fr*1.05)*(fr*1.05)){ nearHead = true; break; }
+          if(dx*dx + dy*dy + dz*dz < (fr*0.95)*(fr*0.95)){ nearHead = true; break; }
         }
         if(nearHead) continue;
         /* dark gap between the two roses: clear filler in the
            middle band so the heads do not join into one blob */
-        if(Math.abs(px) < 0.16 && py > -0.45 && py < 0.30 && pz > 0.05) continue;
+        if(Math.abs(px) < 0.08 && py > -0.30 && py < 0.10 && pz > 0.05) continue;
       }
       pts.push({x:px, y:py, z:pz,
         nx:flat[i+3]/1000, ny:flat[i+4]/1000, nz:flat[i+5]/1000,
@@ -1050,7 +1050,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
       for(var col=c0; col<c1; col++){
         /* MOBILE COPY ONLY: leave a dark vertical gap in the core
            between the two roses, so they do not join into one blob */
-        if((window.innerWidth || 0) < 600 && Math.abs(col + 0.5 - cam.cx) < 2.5 && row > fy - 2 && row < fy + 9) continue;
+        if((window.innerWidth || 0) < 600 && Math.abs(col + 0.5 - cam.cx) < 1.2 && row > fy + 1 && row < fy + 6) continue;
         var dx = (col + 0.5 - fx) / rx;
         var q = dx*dx + dy*dy;
         if(q >= 1.0) continue;
