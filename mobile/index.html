@@ -902,21 +902,21 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
        no extra multiplier here); without it, the old 1.3x scaling
        applies. */
     var phone = ((window.innerWidth || 0) < 600);
-    var stride = (phone ? 2 : 1);
+    var stride = (phone ? 4 : 1);
     var flowerList = (phone && d.flowersPhone) ? d.flowersPhone : d.flowers;
     /* MOBILE COPY ONLY: on a phone the 3 giant heads were buried in
        the dome filler points, so the whole bouquet read as one dense
        blob. Bigger heads, spread further apart, and the filler points
        that sit on top of a head are dropped, so each head reads as
        its own flower face with a real gap between heads. */
-    var rScale = (phone && d.flowersPhone) ? 1.12 : (phone ? 1.3 : 1);
+    var rScale = (phone && d.flowersPhone) ? 0.72 : (phone ? 1.3 : 1);
     var flowers = [], i;
     for(i=0;i<flowerList.length;i++){
       var f = flowerList[i];
       var pos = [f[3][0], f[3][1], f[3][2]];
       if(phone && d.flowersPhone){
-        if(f[0] === 1){ pos[1] += 0.06; }
-        else { pos[0] += (pos[0] < 0 ? -0.07 : 0.07); pos[1] -= 0.05; }
+        if(f[0] === 1){ pos[1] += 0.02; }
+        else { pos[0] += (pos[0] < 0 ? -0.02 : 0.02); pos[1] -= 0.02; }
       }
       var fl = new Flower(f[0], pos, f[4], PYTHON_PALETTES[f[1]] || GREENS,
                           f[2]*rScale, f[5], f[6],
@@ -937,7 +937,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
         if(nearHead) continue;
         /* dark gap between the two roses: clear filler in the
            middle band so the heads do not join into one blob */
-        if(Math.abs(px) < 0.08 && py > -0.30 && py < 0.10 && pz > 0.05) continue;
+        if(Math.abs(px) < 0.05 && py > -0.25 && py < 0.05 && pz > 0.05) continue;
       }
       pts.push({x:px, y:py, z:pz,
         nx:flat[i+3]/1000, ny:flat[i+4]/1000, nz:flat[i+5]/1000,
@@ -1042,7 +1042,8 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     var fx = cam.cx + (CEN[0] * cam.ca - CEN[2] * cam.sa) * f * cam.sxs;
     var fy = cam.cy - ((CEN[1] - PIVOT_Y) * cam.ct - (CEN[0] * cam.sa + CEN[2] * cam.ca) * cam.st) * f * scale;
     fx += blow * blow * 22; fy -= blow * blow * 10;
-    var rx = CORE_R * f * cam.sxs * (1 - blow * 0.4), ry = CORE_R * f * scale * (1 - blow * 0.4);
+    var coreScale = ((window.innerWidth || 0) < 600 ? 0.8 : 1);
+    var rx = CORE_R * coreScale * f * cam.sxs * (1 - blow * 0.4), ry = CORE_R * coreScale * f * scale * (1 - blow * 0.4);
     var r0 = Math.max(0, Math.floor(fy - ry) - 1), r1 = Math.min(rows, Math.floor(fy + ry) + 2);
     var c0 = Math.max(0, Math.floor(fx - rx) - 1), c1 = Math.min(cols, Math.floor(fx + rx) + 2);
     for(var row=r0; row<r1; row++){
@@ -1050,7 +1051,6 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
       for(var col=c0; col<c1; col++){
         /* MOBILE COPY ONLY: leave a dark vertical gap in the core
            between the two roses, so they do not join into one blob */
-        if((window.innerWidth || 0) < 600 && Math.abs(col + 0.5 - cam.cx) < 1.2 && row > fy + 1 && row < fy + 6) continue;
         var dx = (col + 0.5 - fx) / rx;
         var q = dx*dx + dy*dy;
         if(q >= 1.0) continue;
