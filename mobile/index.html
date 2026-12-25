@@ -172,6 +172,13 @@
   .spotify-link:hover{text-decoration:underline}
   #spotifyEmbed{min-height:80px;margin-top:11px}
   #spotifyEmbed iframe{display:block;width:100%;height:80px;border:0;border-radius:12px;background:#14102a}
+  #fwCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+  .song-switch-btn{margin-top:10px;padding:7px 12px;border-radius:999px;border:1px solid rgba(249,168,201,.55);background:rgba(249,168,201,.12);color:#f9a8c9;font-family:var(--font-mono);font-weight:700;font-size:13px;cursor:pointer}
+  .song-switch-btn:hover{background:rgba(249,168,201,.25)}
+  .memories-title{font-family:var(--font-hand);font-weight:700;font-size:28px;color:#f9a8c9;margin:2px 0 12px}
+  .memories-list{list-style:none;margin:0;padding:0}
+  .memories-list li{line-height:1.7;font-size:16px;font-weight:500;color:#e9e4ff;margin:0 0 12px;padding-left:28px;position:relative}
+  .memories-list li:before{content:"🌸";position:absolute;left:0;top:0}
 
   .tap-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
   .small-tap{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#e9e4ff;
@@ -297,14 +304,16 @@
       <div class="side-stack">
         <div class="song-card">
           <p class="playing-label"><span class="pulse" aria-hidden="true"></span><span aria-hidden="true">♪</span><span id="musicStatusText" role="status" aria-live="polite">Starting the music for you…</span></p>
-          <p class="track-title">Cry — Cigarettes After Sex</p>
-          <a class="spotify-link" href="https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ" target="_blank" rel="noopener">Open in Spotify ↗</a>
+          <p class="track-title" id="trackTitle">Cry — Cigarettes After Sex</p>
+          <a class="spotify-link" id="spotifyLink" href="https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ" target="_blank" rel="noopener">Open in Spotify ↗</a>
+          <button class="song-switch-btn" id="songSwitchBtn" type="button">♪ Switch to Apocalypse</button>
           <div id="spotifyEmbed">
             <iframe id="spotifyFrame" src="https://open.spotify.com/embed/track/7mDTvYD2ieE4Q28XFziMfJ?utm_source=generator&amp;theme=0&amp;autoplay=1" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="Song on Spotify"></iframe>
           </div>
         </div>
         <div class="tap-row">
           <button class="small-tap" id="letterBtn" type="button">read the letter</button>
+          <button class="small-tap" id="memoriesBtn" type="button">little memories</button>
         </div>
       </div>
     </div>
@@ -342,6 +351,19 @@
     <p>Mao ra to uy. I think I've said enough na. I don't even know what else to say, so I'll just leave it here. Take care always. :))</p>
   </div>
 </div>
+<div class="modal" id="memoriesModal" role="dialog" aria-modal="true" aria-label="Little memories" aria-hidden="true">
+  <div class="modal-card letter-modal-card">
+    <button class="modal-close" type="button" data-close aria-label="Close memories modal">✕</button>
+    <h3 class="memories-title">little moments I miss</h3>
+    <ul class="memories-list">
+      <li>June — those random days together I look back on the most</li>
+      <li>Chats that started random and somehow lasted for hours</li>
+      <li>Little updates and random conversations</li>
+      <li>Days doing absolutely nothing, just side by side</li>
+      <li>Fireworks together</li>
+    </ul>
+  </div>
+</div>
 
 
 
@@ -349,6 +371,7 @@
 
 
 
+<canvas id="fwCanvas"></canvas>
 <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
 
 
@@ -1674,6 +1697,42 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     }catch(err){}
   }
 
+
+  /* Dec 25: fireworks when you tap the bouquet — a burst of sparks at the tap point. */
+  var fwCanvas = document.getElementById('fwCanvas');
+  var fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+  var fwParts = [];
+  var fwRunning = false;
+  function fwResize(){ if(fwCanvas){ fwCanvas.width = window.innerWidth; fwCanvas.height = window.innerHeight; } }
+  function spawnFirework(x, y){
+    if(!fwCtx) return;
+    var cols = ['#f9a8c9','#fbbf24','#c4b5fd','#ffffff','#f472b6','#fda4af'];
+    var col = cols[Math.floor(Math.random()*cols.length)];
+    for(var i=0;i<42;i++){
+      var a = Math.random()*Math.PI*2;
+      var sp = 1.5 + Math.random()*4.5;
+      fwParts.push({x:x, y:y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:1, decay:0.012+Math.random()*0.012, size:1.5+Math.random()*2, col:col});
+    }
+    if(!fwRunning){ fwRunning = true; requestAnimationFrame(fwStep); }
+  }
+  function fwStep(){
+    if(!fwCtx){ fwRunning = false; return; }
+    fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height);
+    fwParts = fwParts.filter(function(p){ return p.life > 0; });
+    for(var i=0;i<fwParts.length;i++){
+      var p = fwParts[i];
+      p.vy += 0.045; p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy *= 0.985; p.life -= p.decay;
+      fwCtx.globalAlpha = Math.max(p.life, 0);
+      fwCtx.fillStyle = p.col;
+      fwCtx.beginPath(); fwCtx.arc(p.x, p.y, p.size, 0, Math.PI*2); fwCtx.fill();
+    }
+    fwCtx.globalAlpha = 1;
+    if(fwParts.length){ requestAnimationFrame(fwStep); }
+    else { fwRunning = false; fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height); }
+  }
+  window.addEventListener('resize', fwResize);
+  fwResize();
+
   function step(now){
     /* rAF drives the pace now, so the bouquet follows the screen's
        own refresh (60Hz or 120Hz) instead of a fixed cap */
@@ -1739,7 +1798,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   document.addEventListener('visibilitychange', function(){
     if(!document.hidden && started && !reduceMotion) step(performance.now());
   });
-  canvas.addEventListener('pointerdown', function(e){ toggleSpin(); spawnTapPetal(e); });
+  canvas.addEventListener('pointerdown', function(e){ toggleSpin(); spawnTapPetal(e); spawnFirework(e.clientX, e.clientY); });
   canvas.addEventListener('keydown', function(e){
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
   });
@@ -2055,6 +2114,34 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   });
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) tryPlay(); });
   setTimeout(function(){ setStatus('Playing your song'); }, 3000);
+  /* Dec 25: a second song to switch to — Apocalypse, same artist as Cry. */
+  var SONGS = [
+    {id:'7mDTvYD2ieE4Q28XFziMfJ', title:'Cry', artist:'Cigarettes After Sex', url:'https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ'},
+    {id:'1oAwsWBovWRIp7qLMGPIet', title:'Apocalypse', artist:'Cigarettes After Sex', url:'https://open.spotify.com/track/1oAwsWBovWRIp7qLMGPIet'}
+  ];
+  var songIdx = 0;
+  function applySongUI(){
+    var s = SONGS[songIdx];
+    var t = document.getElementById('trackTitle'); if(t) t.textContent = s.title + ' — ' + s.artist;
+    var l = document.getElementById('spotifyLink'); if(l) l.href = s.url;
+    var b = document.getElementById('songSwitchBtn'); if(b) b.textContent = '♪ Switch to ' + SONGS[1 - songIdx].title;
+  }
+  function switchSong(){
+    songIdx = 1 - songIdx;
+    var s = SONGS[songIdx];
+    var ctrl = controller || window.__spotifyController;
+    if(ctrl && ctrl.loadUri){
+      try{ ctrl.loadUri('spotify:track:' + s.id); }catch(e){}
+      try{ ctrl.play(); }catch(e){}
+    } else {
+      var fr = document.getElementById('spotifyFrame');
+      if(fr) fr.src = 'https://open.spotify.com/embed/track/' + s.id + '?utm_source=generator&theme=0&autoplay=1';
+    }
+    applySongUI();
+  }
+  var songSwitchBtn = document.getElementById('songSwitchBtn');
+  if(songSwitchBtn) songSwitchBtn.addEventListener('click', switchSong);
+  applySongUI();
 })();
 /* --- Tap-to-open entry --- */
 (function(){
@@ -2112,6 +2199,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal('lightbox'); }
   });
   document.getElementById('letterBtn').addEventListener('click', function(){ openModal('letterModal'); });
+  document.getElementById('memoriesBtn').addEventListener('click', function(){ openModal('memoriesModal'); });
 })();
 
   </script>
