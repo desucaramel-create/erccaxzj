@@ -69,6 +69,7 @@
   }
   .entry.is-open{opacity:0;visibility:hidden;pointer-events:none}
   .entry-tap{position:relative;z-index:2;font-family:var(--font-mono);font-size:13px;font-weight:500;color:#8f87b3;letter-spacing:.14em;text-transform:lowercase;margin:0;animation:tapPulse 2s ease-in-out infinite}
+  .entry-note{position:relative;z-index:2;font-family:var(--font-mono);font-size:12px;font-weight:500;color:#b9a8d6;letter-spacing:.03em;text-align:center;line-height:1.7;margin:14px auto 0;max-width:290px}
   /* floating love emojis on the entry screen only: soft, dreamy, looping
      upward. Their positions are set by a wall-clock timer script (not a
      CSS animation), so the drift keeps moving even in browsers where
@@ -193,27 +194,39 @@
 <!-- ================= ENTRY ================= -->
 <div class="entry" id="entryScreen" role="button" tabindex="0" aria-label="Tap anywhere to open">
   <div class="entry-emojis" aria-hidden="true">
-    <span style="left:5%;font-size:46px;--fd:13s;--fdel:-2s;--fx:14px">❄</span>
+    <span style="left:5%;font-size:46px;--fd:13s;--fdel:-2s;--fx:14px">🌹</span>
     <span style="left:13%;font-size:34px;--fd:11s;--fdel:-7s;--fx:-10px">❄</span>
-    <span style="left:22%;font-size:52px;--fd:15s;--fdel:-5s;--fx:18px">❄</span>
-    <span style="left:32%;font-size:32px;--fd:10s;--fdel:-3s;--fx:-14px">❄</span>
-    <span style="left:41%;font-size:44px;--fd:14s;--fdel:-9s;--fx:10px">❄</span>
+    <span style="left:22%;font-size:52px;--fd:15s;--fdel:-5s;--fx:18px">🌻</span>
+    <span style="left:32%;font-size:32px;--fd:10s;--fdel:-3s;--fx:-14px">❤️</span>
+    <span style="left:41%;font-size:44px;--fd:14s;--fdel:-9s;--fx:10px">🌷</span>
     <span style="left:50%;font-size:33px;--fd:11.5s;--fdel:-1s;--fx:-8px">❄</span>
-    <span style="left:59%;font-size:50px;--fd:13.5s;--fdel:-6s;--fx:16px">❄</span>
-    <span style="left:68%;font-size:30px;--fd:10.5s;--fdel:-8s;--fx:-12px">❄</span>
-    <span style="left:76%;font-size:45px;--fd:14.5s;--fdel:-4s;--fx:12px">❄</span>
+    <span style="left:59%;font-size:50px;--fd:13.5s;--fdel:-6s;--fx:16px">🌸</span>
+    <span style="left:68%;font-size:30px;--fd:10.5s;--fdel:-8s;--fx:-12px">💖</span>
+    <span style="left:76%;font-size:45px;--fd:14.5s;--fdel:-4s;--fx:12px">🌹</span>
     <span style="left:84%;font-size:36px;--fd:12s;--fdel:-10s;--fx:-16px">❄</span>
-    <span style="left:91%;font-size:48px;--fd:15.5s;--fdel:-2.5s;--fx:8px">❄</span>
-    <span style="left:46%;font-size:28px;--fd:9.5s;--fdel:-6.5s;--fx:6px">❄</span>
-    <span style="left:17%;font-size:40px;--fd:12.8s;--fdel:-11s;--fx:-6px">❄</span>
-    <span style="left:87%;font-size:29px;--fd:9.8s;--fdel:-5.5s;--fx:10px">❄</span>
-    <span style="left:27%;font-size:38px;--fd:13.8s;--fdel:-12.5s;--fx:-9px">❄</span>
+    <span style="left:91%;font-size:48px;--fd:15.5s;--fdel:-2.5s;--fx:8px">🌻</span>
+    <span style="left:46%;font-size:28px;--fd:9.5s;--fdel:-6.5s;--fx:6px">✨</span>
+    <span style="left:17%;font-size:40px;--fd:12.8s;--fdel:-11s;--fx:-6px">🌷</span>
+    <span style="left:87%;font-size:29px;--fd:9.8s;--fdel:-5.5s;--fx:10px">❤️</span>
+    <span style="left:27%;font-size:38px;--fd:13.8s;--fdel:-12.5s;--fx:-9px">🌸</span>
     <span style="left:64%;font-size:42px;--fd:12.4s;--fdel:-13.5s;--fx:9px">❄</span>
-    <span style="left:36%;font-size:54px;--fd:16s;--fdel:-14.5s;--fx:15px">❄</span>
-    <span style="left:73%;font-size:31px;--fd:10.8s;--fdel:-.6s;--fx:-11px">❄</span>
+    <span style="left:36%;font-size:54px;--fd:16s;--fdel:-14.5s;--fx:15px">💐</span>
+    <span style="left:73%;font-size:31px;--fd:10.8s;--fdel:-.6s;--fx:-11px">🌹</span>
   </div>
   <p class="entry-tap">tap anywhere</p>
+  <p class="entry-note" id="browserNote" hidden>best viewed in Chrome — tap &#8942; then &ldquo;Open in Chrome&rdquo;</p>
 </div>
+<script>
+/* Show a small "open in Chrome" tip only inside the Facebook /
+   Messenger in-app browser, where the page renders poorly. */
+(function(){
+  var ua = navigator.userAgent || '';
+  if(/FBAN|FBAV|Messenger/i.test(ua)){
+    var n = document.getElementById('browserNote');
+    if(n) n.hidden = false;
+  }
+})();
+</script>
 
 <canvas id="stars" aria-hidden="true"></canvas>
 
