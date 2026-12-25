@@ -163,15 +163,21 @@
   .polaroid-label{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#b9a8d6;text-align:center;margin:0 0 6px;font-family:var(--font-sans)}
 
   .side-stack{display:flex;flex-direction:column;gap:14px;align-items:stretch;width:min(320px,92vw)}
-  .song-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left}
+  .song-card{background:transparent;border:0;border-radius:16px;padding:14px 16px;text-align:left}
   .playing-label{font-size:12.5px;font-weight:700;color:#e9e4ff;margin:0 0 6px;display:flex;align-items:center;gap:7px;font-family:var(--font-sans)}
   .playing-label .pulse{width:8px;height:8px;border-radius:50%;background:var(--pink);flex:none;animation:pulse 1.4s ease-in-out infinite}
   @keyframes pulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
   .track-title{margin:0;font-size:13.5px;font-weight:700;color:#fff;line-height:1.4}
   .spotify-link{display:inline-block;margin-top:3px;color:var(--pink-soft);font-size:12.5px;font-weight:700;text-decoration:none}
   .spotify-link:hover{text-decoration:underline}
-  #spotifyEmbed{min-height:80px;margin-top:11px}
-  #spotifyEmbed iframe{display:block;width:100%;height:80px;border:0;border-radius:12px;background:#14102a}
+  #spotifyEmbed{position:absolute;left:-9999px;top:0;width:300px;height:80px;overflow:hidden;opacity:0;pointer-events:none}
+  .custom-player{display:flex;align-items:center;gap:12px;margin-top:12px;background:transparent;border:0;padding:0}
+  .custom-player-art{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  .custom-player-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .custom-player-title{font-size:14px;font-weight:700;color:#fff;line-height:1.3}
+  .custom-player-artist{font-size:12.5px;font-weight:600;color:#b9a8d6;line-height:1.3}
+  .custom-player-btn{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(249,168,201,.55);background:rgba(249,168,201,.14);color:#f9a8c9;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .custom-player-btn:hover{background:rgba(249,168,201,.28)}
 
   .tap-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
   .small-tap{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#e9e4ff;
@@ -299,9 +305,15 @@
           <p class="playing-label"><span class="pulse" aria-hidden="true"></span><span aria-hidden="true">♪</span><span id="musicStatusText" role="status" aria-live="polite">Starting the music for you…</span></p>
           <p class="track-title">Cry — Cigarettes After Sex</p>
           <a class="spotify-link" href="https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ" target="_blank" rel="noopener">Open in Spotify ↗</a>
-          <div id="spotifyEmbed">
-            <iframe id="spotifyFrame" src="https://open.spotify.com/embed/track/7mDTvYD2ieE4Q28XFziMfJ?utm_source=generator&amp;theme=0&amp;autoplay=1" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="Song on Spotify"></iframe>
+          <div class="custom-player" id="customPlayer">
+            <img class="custom-player-art" src="https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e028324db1ae37be249aed887e7" alt="Cry album art">
+            <div class="custom-player-info">
+              <span class="custom-player-title">Cry</span>
+              <span class="custom-player-artist">Cigarettes After Sex</span>
+            </div>
+            <button class="custom-player-btn" id="customPlayBtn" type="button" aria-label="Play or pause Cry">▶</button>
           </div>
+          <div id="spotifyEmbed" aria-hidden="true"></div>
         </div>
         <div class="tap-row">
           <button class="small-tap" id="letterBtn" type="button">read the letter</button>
@@ -1970,6 +1982,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
           if(e && e.data){
             playing = !e.data.isPaused;
             window.__spotifyPlaying = playing;
+            updatePlayBtn();
             if(playing){
               if(window.__stopAmbientMusic) window.__stopAmbientMusic();
               setStatus('Playing your song');
@@ -1985,6 +1998,28 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   ['pointerdown','touchstart','click','keydown'].forEach(function(evt){
     document.addEventListener(evt, function(){ tryPlay(); }, { passive:true });
   });
+
+  /* Dec 25: custom transparent player — the visible play/pause button
+     drives the hidden Spotify controller; if Spotify is not ready it
+     just opens the track in Spotify. */
+  var customBtn = document.getElementById('customPlayBtn');
+  function updatePlayBtn(){
+    if(!customBtn) return;
+    customBtn.textContent = playing ? '❚❚' : '▶';
+  }
+  if(customBtn){
+    customBtn.addEventListener('click', function(){
+      var ctrl = controller || window.__spotifyController;
+      if(ctrl){
+        try{ if(playing){ ctrl.pause(); } else { ctrl.play(); } }catch(e){
+          try{ ctrl.togglePlay(); }catch(e2){}
+        }
+      } else {
+        window.open('https://open.spotify.com/track/7mDTvYD2ieE4Q28XFziMfJ', '_blank');
+      }
+    });
+  }
+  updatePlayBtn();
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) tryPlay(); });
   setTimeout(function(){ setStatus('Playing your song'); }, 3000);
 })();
