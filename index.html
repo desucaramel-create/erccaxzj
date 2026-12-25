@@ -104,6 +104,27 @@
   #bouquetCanvas{display:block;width:100%;cursor:pointer;border-radius:8px}
   .spin-hint{margin:8px 0 0;text-align:center;font-family:var(--font-mono);font-size:11.5px;font-weight:500;
     color:#8f87b3;letter-spacing:.1em;transition:opacity .4s ease}
+  /* ============ BEATING HEART + FALLING PETALS + TAP PETAL (Dec 25) ============ */
+  .beat-heart{text-align:center;font-size:22px;line-height:1;animation:heartbeat 1.4s ease-in-out infinite;margin:10px 0 0}
+  @keyframes heartbeat{0%,100%{transform:scale(1)}25%{transform:scale(1.18)}45%{transform:scale(1.05)}60%{transform:scale(1.15)}}
+  .falling-petals{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+  .falling-petals span{position:absolute;top:-26px;width:12px;height:16px;
+    background:linear-gradient(135deg,#f9a8c9,#f472b6);border-radius:80% 0 80% 0;opacity:0;
+    animation:fallPetal linear infinite}
+  @keyframes fallPetal{
+    0%{transform:translate(0,-26px) rotate(0deg);opacity:0}
+    8%{opacity:.7}
+    50%{transform:translate(var(--fx,14px),50vh) rotate(180deg);opacity:.7}
+    92%{opacity:.7}
+    100%{transform:translate(calc(var(--fx,14px) * -1),105vh) rotate(360deg);opacity:0}
+  }
+  .tap-petal{position:fixed;z-index:4;pointer-events:none;width:12px;height:16px;
+    background:linear-gradient(135deg,#f9a8c9,#f472b6);border-radius:80% 0 80% 0;opacity:.9;
+    animation:tapPetalFall 2s ease-in forwards}
+  @keyframes tapPetalFall{
+    0%{transform:translate(-50%,-50%) rotate(0deg);opacity:.95}
+    100%{transform:translate(calc(-50% + var(--tx,20px)),140px) rotate(320deg);opacity:0}
+  }
 
   /* ============ CONTROL BAR: quiet dark pills under the bouquet ============ */
   .control-bar{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;
@@ -230,6 +251,19 @@
 
 <canvas id="stars" aria-hidden="true"></canvas>
 
+<div class="falling-petals" aria-hidden="true">
+  <span style="left:6%;width:11px;height:15px;--fx:14s;animation-duration:-2s;animation-delay:14px"></span>
+  <span style="left:14%;width:9px;height:13px;--fx:11s;animation-duration:-7s;animation-delay:-12px"></span>
+  <span style="left:23%;width:13px;height:18px;--fx:16s;animation-duration:-5s;animation-delay:18px"></span>
+  <span style="left:33%;width:10px;height:14px;--fx:12s;animation-duration:-3s;animation-delay:-16px"></span>
+  <span style="left:42%;width:12px;height:17px;--fx:15s;animation-duration:-9s;animation-delay:10px"></span>
+  <span style="left:52%;width:9px;height:12px;--fx:11.5s;animation-duration:-1s;animation-delay:-10px"></span>
+  <span style="left:61%;width:13px;height:18px;--fx:13.5s;animation-duration:-6s;animation-delay:16px"></span>
+  <span style="left:70%;width:10px;height:14px;--fx:12.5s;animation-duration:-8s;animation-delay:-14px"></span>
+  <span style="left:79%;width:12px;height:16px;--fx:14.5s;animation-duration:-4s;animation-delay:12px"></span>
+  <span style="left:88%;width:10px;height:14px;--fx:12s;animation-duration:-10s;animation-delay:-16px"></span>
+</div>
+
 <div class="page" id="pageRoot">
   <!-- tiny pink hearts at the edges -->
   <span class="edge-heart" style="left:4%;top:16%" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="#f472b6"><path d="M12 21C7 16.5 2 13 2 8.8 2 5.9 4.2 4 6.8 4c1.9 0 3.7 1 5.2 2.7C13.5 5 15.3 4 17.2 4 19.8 4 22 5.9 22 8.8c0 4.2-5 7.7-10 12.2z"/></svg></span>
@@ -247,6 +281,7 @@
     <p class="spin-hint" id="spinHint" aria-hidden="true">tap the bouquet to pause the spin</p>
   </div>
 
+  <div class="beat-heart" aria-hidden="true">❤️</div>
   <p class="quote"><span id="typedQuote"></span></p>
 
   <!-- ================= KEEPSAKES (quiet, below the quote) ================= -->
@@ -1554,6 +1589,23 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     spinOn = !spinOn;
     spinStamp = now;
   }
+  /* Dec 25: tap a flower and a petal floats away from the tap point. */
+  function spawnTapPetal(e){
+    try{
+      var x = (e && e.clientX != null) ? e.clientX : (window.innerWidth / 2);
+      var y = (e && e.clientY != null) ? e.clientY : (window.innerHeight / 2);
+      var p = document.createElement('span');
+      p.className = 'tap-petal';
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      p.style.setProperty('--tx', (Math.random() * 60 - 30).toFixed(0) + 'px');
+      var cols = ['#f9a8c9', '#f472b6', '#e9a8e8', '#fda4af'];
+      p.style.background = cols[Math.floor(Math.random() * cols.length)];
+      document.body.appendChild(p);
+      setTimeout(function(){ if(p.parentNode) p.parentNode.removeChild(p); }, 2100);
+    }catch(err){}
+  }
+
   function step(now){
     /* rAF drives the pace now, so the bouquet follows the screen's
        own refresh (60Hz or 120Hz) instead of a fixed cap */
@@ -1619,7 +1671,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   document.addEventListener('visibilitychange', function(){
     if(!document.hidden && started && !reduceMotion) step(performance.now());
   });
-  canvas.addEventListener('pointerdown', function(){ toggleSpin(); });
+  canvas.addEventListener('pointerdown', function(e){ toggleSpin(); spawnTapPetal(e); });
   canvas.addEventListener('keydown', function(e){
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
   });
