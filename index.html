@@ -101,7 +101,7 @@
     border:0;
     box-shadow:none;
     overflow:hidden}
-  #bouquetCanvas{display:block;width:100%;cursor:pointer;border-radius:8px}
+  #bouquetCanvas{display:block;width:100%;cursor:pointer;border-radius:8px;touch-action:pan-y}
   .spin-hint{margin:8px 0 0;text-align:center;font-family:var(--font-mono);font-size:11.5px;font-weight:700;
     color:#8f87b3;letter-spacing:.1em;transition:opacity .4s ease}
   /* ============ BEATING HEART + FALLING PETALS + TAP PETAL (Dec 25) ============ */
@@ -173,6 +173,9 @@
   #spotifyEmbed{min-height:80px;margin-top:11px}
   #spotifyEmbed iframe{display:block;width:100%;height:80px;border:0;border-radius:12px;background:#14102a}
   .polaroid-frame{box-shadow:0 0 18px rgba(216,182,90,.18),0 8px 24px rgba(0,0,0,.5)}
+  .polaroid-frame{position:relative;transition:transform .18s ease-out}
+  .polaroid-frame::after{content:"";position:absolute;inset:0;border-radius:8px;background:radial-gradient(circle at var(--shine-x,50%) var(--shine-y,50%),rgba(255,255,255,.22),transparent 55%);pointer-events:none;opacity:0;transition:opacity .3s}
+  .polaroid-frame:hover::after{opacity:1}
   .float-hearts{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
   .float-hearts span{position:absolute;bottom:-40px;opacity:0;animation:heartFloat linear infinite}
   @keyframes heartFloat{0%{transform:translateY(0) translateX(0) rotate(-6deg);opacity:0}12%{opacity:.75}88%{opacity:.75}100%{transform:translateY(-110vh) translateX(16px) rotate(6deg);opacity:0}}
@@ -210,8 +213,8 @@
     background:rgba(3,2,10,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
     opacity:0;visibility:hidden;transition:opacity .35s ease, visibility .35s ease}
   .modal.open{opacity:1;visibility:visible}
-  .modal-card{transform:translateY(24px) scale(.97);transition:transform .4s cubic-bezier(.2,1.3,.4,1)}
-  .modal.open .modal-card{transform:translateY(0) scale(1)}
+  .modal-card{transform:perspective(900px) rotateX(-14deg) translateY(24px) scale(.97);transition:transform .45s cubic-bezier(.2,1.3,.4,1)}
+  .modal.open .modal-card{transform:perspective(900px) rotateX(0deg) translateY(0) scale(1)}
   .modal-close{position:absolute;top:-12px;right:-12px;width:38px;height:38px;min-height:38px;border-radius:50%;border:0;cursor:pointer;
     background:#fff3df;color:#4a2c14;font-size:17px;font-weight:800;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.5);z-index:3;padding:0}
   .lightbox-frame{position:relative;background:rgba(10,7,22,.96);border:1px solid rgba(216,182,90,.35);border-radius:12px;padding:14px 14px 16px;width:min(430px,92vw);box-shadow:0 30px 70px rgba(0,0,0,.65)}
@@ -222,7 +225,7 @@
     border:1px solid rgba(216,182,90,.35);
     border-radius:8px 20px 20px 20px;padding:34px 30px 28px;box-shadow:inset 0 3px 0 rgba(249,168,201,.45),0 0 32px rgba(249,168,201,.16),0 30px 70px rgba(0,0,0,.65)}
   .letter-modal-card::before{content:"";position:absolute;top:0;left:0;right:0;height:140px;background:radial-gradient(ellipse 70% 100% at 50% 0%,rgba(249,168,201,.14),transparent 70%);pointer-events:none}
-  .letter-modal-card::after{content:"\1F338";display:block;text-align:center;font-size:20px;margin:20px 0 2px;opacity:.9}
+  .letter-seal{text-align:center;font-size:22px;margin:20px 0 2px;opacity:.9}
   .letter-modal-card .modal-close{top:10px;right:10px}
   .letter-modal-card .dear{font-family:var(--font-hand);font-weight:700;font-size:32px;color:#f9a8c9;margin:2px 0 10px}
   .letter-modal-card p{line-height:1.78;font-size:16px;font-weight:500;margin:0 0 13px;color:#e9e4ff;hanging-punctuation:first}
@@ -369,6 +372,7 @@
     <p>Mawara na jud ko ani oy, ulaw na kaayo HAHAHAHA. Don't worry about me, though. I'm healthy na balik xoxoxo. I hope you're doing well, too, and please take care of yourself always.</p>
     <p>I just wanted to say all of these things now kay lain sab if sa New Year pa nako i-open tanan. I don't want to ruin your New Year with a sudden emotional message HAHAHAHA. Bahala gabii na sa December 25, basta dili na maabot sa New Year. DEBAAAA.</p>
     <p>Mao ra to uy. I think I've said enough na. I don't even know what else to say, so I'll just leave it here. Take care always. :))</p>
+    <div class="letter-seal" aria-hidden="true">🌸</div>
   </div>
 </div>
 <div class="modal" id="memoriesModal" role="dialog" aria-modal="true" aria-label="Little memories" aria-hidden="true">
@@ -382,6 +386,7 @@
       <li>Days doing absolutely nothing, just side by side</li>
       <li>Fireworks together</li>
     </ul>
+    <div class="letter-seal" aria-hidden="true">🌸</div>
   </div>
 </div>
 
@@ -1638,10 +1643,11 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   var startAt = null, spinOn = true, started = false, opened = false;
   var lastHint = null, lastFrameAt = 0, lastStepAt = 0;
   var spinAccum = 0, spinStamp = 0;
+  var dragOffset = 0;
   function currentAng(now){
     var secs = spinAccum + (spinOn ? (now - spinStamp) / 1000 : 0);
-    if((window.innerWidth || 0) < 600) return 0.65 * Math.sin(secs * 0.4);
-    return SPIN_SPEED * secs;
+    if((window.innerWidth || 0) < 600) return 0.65 * Math.sin(secs * 0.4) + dragOffset;
+    return SPIN_SPEED * secs + dragOffset;
   }
   function toggleSpin(){
     var now = performance.now();
@@ -1767,7 +1773,22 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   document.addEventListener('visibilitychange', function(){
     if(!document.hidden && started && !reduceMotion) step(performance.now());
   });
-  canvas.addEventListener('pointerdown', function(e){ toggleSpin(); spawnTapPetal(e); spawnFirework(e.clientX, e.clientY); });
+  var dragging = false, dragLastX = 0, dragMoved = 0;
+  canvas.addEventListener('pointerdown', function(e){ dragging = true; dragLastX = e.clientX; dragMoved = 0; });
+  canvas.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    var dx = e.clientX - dragLastX;
+    dragLastX = e.clientX;
+    dragMoved += Math.abs(dx);
+    dragOffset += dx * 0.006;
+  });
+  function endDrag(e){
+    if(!dragging) return;
+    dragging = false;
+    if(dragMoved < 8){ toggleSpin(); spawnTapPetal(e); spawnFirework(e.clientX, e.clientY); }
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', function(){ dragging = false; });
   canvas.addEventListener('keydown', function(e){
     if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleSpin(); }
   });
@@ -2035,9 +2056,11 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
       if(rp&&rp.then) rp.then(check); else check();
     }, 800);
     document.addEventListener('visibilitychange', function(){
-      if(!document.hidden && !started && !stopped){
+      if(document.hidden){
+        if(ctx && ctx.state==='running'){ ctx.suspend(); }
+      } else if(ctx && ctx.state==='suspended'){
         var vp=ctx.resume();
-        if(vp&&vp.then) vp.then(check); else check();
+        if(!started && !stopped){ if(vp&&vp.then) vp.then(check); else check(); }
       }
     });
   }
@@ -2081,7 +2104,14 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   ['pointerdown','touchstart','click','keydown'].forEach(function(evt){
     document.addEventListener(evt, function(){ tryPlay(); }, { passive:true });
   });
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) tryPlay(); });
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){
+      var ctrl = controller || window.__spotifyController;
+      if(ctrl && ctrl.pause){ try{ ctrl.pause(); }catch(e){} }
+    } else {
+      tryPlay();
+    }
+  });
   setTimeout(function(){ setStatus('Playing your song'); }, 3000);
   /* Dec 25: a second song to switch to — Apocalypse, same artist as Cry. */
   var SONGS = [
@@ -2167,6 +2197,16 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   polaroid.addEventListener('keydown', function(e){
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal('lightbox'); }
   });
+  /* Dec 25: 3D tilt on the photo — it tilts toward your finger with a soft shine. */
+  polaroid.addEventListener('pointermove', function(e){
+    var r = polaroid.getBoundingClientRect();
+    var px = (e.clientX - r.left)/r.width - 0.5;
+    var py = (e.clientY - r.top)/r.height - 0.5;
+    polaroid.style.transform = 'perspective(600px) rotateY('+(px*14).toFixed(1)+'deg) rotateX('+(-py*14).toFixed(1)+'deg) scale(1.04)';
+    polaroid.style.setProperty('--shine-x', ((px+0.5)*100).toFixed(0)+'%');
+    polaroid.style.setProperty('--shine-y', ((py+0.5)*100).toFixed(0)+'%');
+  });
+  polaroid.addEventListener('pointerleave', function(){ polaroid.style.transform=''; });
   document.getElementById('letterBtn').addEventListener('click', function(){ openModal('letterModal'); });
   document.getElementById('memoriesBtn').addEventListener('click', function(){ openModal('memoriesModal'); });
 })();
