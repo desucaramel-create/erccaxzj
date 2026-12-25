@@ -150,6 +150,20 @@
   .credit a{color:var(--pink-soft);text-decoration:none}
   .credit a:hover{text-decoration:underline}
 
+  /* ============ COUNTDOWN: small lowkey timer, upper left corner ============ */
+  .countdown{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;z-index:100;
+    background:rgba(10,7,22,.72);border:1px solid var(--line);border-radius:12px;
+    padding:8px 10px 9px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .countdown-label{margin:0 0 5px;font-family:var(--font-mono);font-size:9.5px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--muted2)}
+  .cd-grid{display:grid;grid-template-columns:1.5fr repeat(5,1fr);text-align:center;
+    border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .cd-lab{font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--muted2);
+    border-bottom:1px solid var(--line);padding:3px 4px 4px}
+  .cd-num{font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--pink-soft);
+    padding:4px 4px 3px;font-variant-numeric:tabular-nums}
+  .cd-lab + .cd-lab,.cd-num + .cd-num{border-left:1px solid var(--line)}
+
   /* ============ SECONDARY: photo / letter / song / code ============ */
   .keepsakes{margin-top:52px;width:100%;max-width:600px;border-top:1px solid var(--line);padding-top:30px;
     display:flex;flex-direction:column;align-items:center;gap:22px}
@@ -307,6 +321,72 @@
   <span style="left:79%;width:12px;height:16px;--fx:14.5s;animation-duration:-4s;animation-delay:12px"></span>
   <span style="left:88%;width:10px;height:14px;--fx:12s;animation-duration:-10s;animation-delay:-16px"></span>
 </div>
+
+<!-- ================= COUNTDOWN to april 14 ================= -->
+<div class="countdown" id="countdown" aria-label="Countdown to April 14">
+  <p class="countdown-label">until april 14</p>
+  <div class="cd-grid">
+    <span class="cd-lab">M</span>
+    <span class="cd-lab">W</span>
+    <span class="cd-lab">D</span>
+    <span class="cd-lab">H</span>
+    <span class="cd-lab">M</span>
+    <span class="cd-lab">S</span>
+    <span class="cd-num" id="cdMonths">0</span>
+    <span class="cd-num" id="cdWeeks">0</span>
+    <span class="cd-num" id="cdDays">0</span>
+    <span class="cd-num" id="cdHours">00</span>
+    <span class="cd-num" id="cdMins">00</span>
+    <span class="cd-num" id="cdSecs">00</span>
+  </div>
+</div>
+<script>
+(function(){
+  var target = new Date(2027, 3, 14, 0, 0, 0);
+  var el = {
+    m: document.getElementById('cdMonths'),
+    w: document.getElementById('cdWeeks'),
+    d: document.getElementById('cdDays'),
+    h: document.getElementById('cdHours'),
+    mi: document.getElementById('cdMins'),
+    s: document.getElementById('cdSecs')
+  };
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function update(){
+    var now = new Date();
+    var diff = target - now;
+    if(diff <= 0){
+      el.m.textContent = '0'; el.w.textContent = '0'; el.d.textContent = '0';
+      el.h.textContent = '00'; el.mi.textContent = '00'; el.s.textContent = '00';
+      return;
+    }
+    var months = 0;
+    var cursor = new Date(now);
+    while(true){
+      var next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate(), cursor.getHours(), cursor.getMinutes(), cursor.getSeconds());
+      if(next <= target){ months++; cursor = next; } else break;
+    }
+    var rem = target - cursor;
+    var weeks = Math.floor(rem / 604800000);
+    rem -= weeks * 604800000;
+    var days = Math.floor(rem / 86400000);
+    rem -= days * 86400000;
+    var hours = Math.floor(rem / 3600000);
+    rem -= hours * 3600000;
+    var mins = Math.floor(rem / 60000);
+    rem -= mins * 60000;
+    var secs = Math.floor(rem / 1000);
+    el.m.textContent = months;
+    el.w.textContent = weeks;
+    el.d.textContent = days;
+    el.h.textContent = pad(hours);
+    el.mi.textContent = pad(mins);
+    el.s.textContent = pad(secs);
+  }
+  update();
+  setInterval(update, 1000);
+})();
+</script>
 
 <div class="page" id="pageRoot">
   <!-- tiny pink hearts at the edges -->
