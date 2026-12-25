@@ -172,6 +172,15 @@
   .spotify-link:hover{text-decoration:underline}
   #spotifyEmbed{min-height:80px;margin-top:11px}
   #spotifyEmbed iframe{display:block;width:100%;height:80px;border:0;border-radius:12px;background:#14102a}
+  body.is-open .bouquet-stage{animation:fadeUp .9s ease-out both}
+  body.is-open .quote{animation:fadeUp .9s ease-out .15s both}
+  body.is-open .keepsakes{animation:fadeUp .9s ease-out .3s both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .polaroid-frame{animation:floatPhoto 6s ease-in-out infinite}
+  @keyframes floatPhoto{0%,100%{translate:0 0}50%{translate:0 -4px}}
+  .letter-modal-card p:first-of-type::first-letter{font-family:var(--font-hand);font-size:2.4em;font-weight:700;color:#f9a8c9;float:left;line-height:.9;margin:4px 8px 0 0}
+  #typedQuote::after{content:"|";color:#f9a8c9;-webkit-text-fill-color:#f9a8c9;background:none;animation:blink 1.1s step-end infinite;margin-left:2px}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
   .polaroid-frame{box-shadow:0 0 18px rgba(216,182,90,.18),0 8px 24px rgba(0,0,0,.5)}
   .polaroid-frame{position:relative;transition:transform .18s ease-out}
   .polaroid-frame::after{content:"";position:absolute;inset:0;border-radius:8px;background:radial-gradient(circle at var(--shine-x,50%) var(--shine-y,50%),rgba(255,255,255,.22),transparent 55%);pointer-events:none;opacity:0;transition:opacity .3s}
@@ -1018,7 +1027,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
        blob. Bigger heads, spread further apart, and the filler points
        that sit on top of a head are dropped, so each head reads as
        its own flower face with a real gap between heads. */
-    var rScale = (phone && d.flowersPhone) ? 0.72 : (phone ? 1.3 : 1);
+    var rScale = (phone && d.flowersPhone) ? 0.78 : (phone ? 1.3 : 1);
     var flowers = [], i;
     for(i=0;i<flowerList.length;i++){
       var f = flowerList[i];
@@ -1028,7 +1037,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
         /* Dec 25: roses pulled inward (was pushed outward) so both
            fit fully on a portrait phone screen instead of being
            cut off at the left and right edges. */
-        else { pos[0] *= 0.80; pos[1] -= 0.02; }
+        else { pos[0] *= 0.74; pos[1] -= 0.02; }
       }
       var fl = new Flower(f[0], pos, f[4], PYTHON_PALETTES[f[1]] || GREENS,
                           f[2]*rScale, f[5], f[6],
@@ -1629,9 +1638,9 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
     var dp = DETAIL_LEVELS[detailLevel];
     var newCols = clamp(Math.round(w / dp.div), 28, dp.maxCols);
     /* on a phone the cells must stay big enough to read: cap the
-       column count so a character is never narrower than 9px on a
+       column count so a character is never narrower than 8px on a
        narrow screen (7px on wider screens), even at 4K/8K */
-    var minCell = (w < 600 ? 9 : 7);
+    var minCell = (w < 600 ? 8 : 7);
     newCols = Math.min(newCols, Math.max(28, Math.floor(w / minCell)));
     cellW = w / newCols;
     cellH = cellW * 1.98;
@@ -2213,6 +2222,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
   function openPage(){
     if(opened) return;
     opened = true;
+    document.body.classList.add('is-open');
     startMusic();
     if(window.__startScene) window.__startScene();
     entry.classList.add('is-open');
