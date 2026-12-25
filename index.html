@@ -1116,7 +1116,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
       var fl = new Flower(f[0], pos, f[4], PYTHON_PALETTES[f[1]] || GREENS,
                           f[2]*rScale, f[5], f[6],
                           d.shapes ? d.shapes[f[0]] : null);
-      fl.base += (d.toneLift || 0) + 0.15; /* Dec 25: +0.15 so the flower heads render bolder (denser chars) and read as clear flowers, not faint outlines */
+      fl.base += (d.toneLift || 0) + 0.30; /* Dec 26: +0.30 so the flower heads render much bolder (denser chars) and read as clear flowers, not faint outlines */
       flowers.push(fl);
     }
     return { pts: pts, flowers: flowers, babies: d.babies,
@@ -1503,7 +1503,7 @@ window.__PYTHON_SCENE = {"k":1.5,"toneLift":0.12,"palettes":["GREENS","BLUE","EU
 
     var show = clamp((t - 2.5) / 2.0, 0, 1);
     if(show > 0){
-      for(i=0;i<scene.babies.length;i+=2){ /* Dec 25: draw every other baby's-breath sparkle, so the filler is thinner and the flowers stand out */
+      for(i=0;i<scene.babies.length;i+=3){ /* Dec 26: draw every third baby's-breath sparkle, so the filler is much thinner and the flowers stand out */
         if(i / scene.babies.length > show) break;
         var bb = scene.babies[i];
         p = project(bb[0], bb[1], bb[2]);
